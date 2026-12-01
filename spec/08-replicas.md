@@ -44,9 +44,10 @@ Only the connector's author knows how to find what changed at the source, how de
 |---|---|---|
 | `refreshJob` | The paired **replica subgraph** that produces the replica's content ([§8.4](#84-refresh), D40) | No. Without it the connector itself is run and its whole output is loaded. |
 | `delta.key` | The fields that identify a row. The store needs them to merge a delta. | Only if the replica subgraph can return a delta |
+| `delta.groupKey` | For child rows delivered with their parent: the parent's key field. The store replaces all stored rows of each parent that occurs in the delta ([§8.12](#812-check-against-a-second-source-xero)). | No |
 | `delta.maxGap` | The longest time between two refreshes for which a delta is still trustworthy | No |
 | `parameters` | Which parameters are part of the replica's identity ([§8.3](#83-identity-and-parameters)) | No. Undeclared parameters count as identity. |
-| `defaults` | Starting values for a new instance | No |
+| `defaults` | Starting values for a new instance. May include `maxConcurrentRefreshes` for all replicas of this library, to protect a source with a small API quota. | No |
 | `info` | Free text for administrators, shown in the Server Console: how changes and deletes are detected. The store does not act on it. | No |
 
 **Instance**: a row in the store catalog. It names the connector and the concrete parameter values, and holds the operational policy:
@@ -152,7 +153,7 @@ A failed run or a failed validation leaves the previous snapshot current, keeps 
    - `COPY_AND_SWAP` (default): copy the current table inside the database (`CREATE TABLE … AS SELECT`, with its indexes), `MERGE` the delta into the copy and delete the listed keys, then swap the pointer as a FULL refresh does. The previous table becomes a `RETIRED` snapshot.
    - `IN_PLACE`: the same merge and delete on the current table, in one transaction.
 
-   In both, new keys get the next `__src_row` values and updated keys keep theirs.
+   In both, new keys get the next `__src_row` values and updated keys keep theirs. With `delta.groupKey`, the merge is preceded by deleting every stored row whose group key occurs in the delta.
 3. Store `replicaState` only when the swap or the merge commits.
 4. Keep the staged delta and deletes tables as **delta batch N** (a numbered snapshot of kind `DELTA`) instead of dropping them, under the snapshot retention rules ([§8.7](#87-retention)). This prepares the change feed (D29). A delta row identical to the stored row is left out of the batch, so the change feed does not report rows that a subgraph re-read only as a safety overlap.
 
@@ -200,7 +201,7 @@ Batches cost almost nothing to keep, because the staged delta table already exis
 | Rule | Mechanism |
 |---|---|
 | Single flight | At most one refresh per replica, enforced by a conditional update of its state. A demand that arrives during a refresh joins it. |
-| Source protection | `window` (allowed hours) and `datastore.replica.maxConcurrentRefreshes` |
+| Source protection | `window` (allowed hours), `datastore.replica.maxConcurrentRefreshes` for the whole store, and `maxConcurrentRefreshes` per library from the capability defaults |
 | On-demand refresh | "Refresh now" in Wrangler, the admin UI, REST or MCP. Allowed to holders of `READ` on the replica, limited by `minOnDemandInterval`. A request inside the interval joins the last refresh, or is refused with the time of the next allowed one. |
 | First load | The replica is `EMPTY` until the first FULL refresh commits. Consumers in `PREFER` mode read live in the meantime ([§9.3](09-wrangler.md#93-behaviour-per-usage)). |
 | Retries | `REFRESH_FAILED` retries with exponential backoff, capped by the next scheduled run |
@@ -385,6 +386,34 @@ freshness: { target: PT24H, hardExpiry: P3D }
 - **There is no silent substitution.** A `DBInputTable` in an existing graph keeps reading the source. The store does not rewrite graph SQL to point at a replica. A developer switches a graph deliberately.
 - **Writes still go to the source.** A replica is read-only. A graph that updates the ERP writes to it as before, and the replica shows the change after its next refresh.
 - Wrangler does not offer database tables as sources today, so the Wrangler hook ([§9](09-wrangler.md#9-wrangler-integration)) is not involved.
+
+## 8.12 Check against a second source: Xero
+
+The replica design was worked out on Salesforce. This section checks it against the Xero Accounting API, read from its [requests and responses](https://developer.xero.com/documentation/api/accounting/requests-and-responses) and [invoices](https://developer.xero.com/documentation/api/accounting/invoices) pages on 1 December 2026. Rate limits and tenant handling are not on those two pages and are stated from general knowledge of the API; they need checking when the connector is built.
+
+**What holds unchanged**
+
+| Xero behaviour | How the design covers it |
+|---|---|
+| Changed records are requested with the `If-Modified-Since` header, a UTC timestamp accurate to the second | The replica subgraph keeps that timestamp as its `REPLICA_STATE` and re-reads an overlap (D36, D40). The store never needed to know the mechanism, which is the point of D40: the declarative watermark of the former D9 assumed a filter *parameter*, and Xero uses a header. |
+| The documentation says that some changes do not move `UpdatedDateUTC`, for example `DueDate` or `SentToContact` on a partially paid transaction, and contact balances | This is the "changes that do not move the cursor" case of D36. It confirms that `fullReconcile` must be required and not optional. |
+| Nothing is physically deleted. An invoice becomes `Status` `DELETED` or `VOIDED` and is returned as a changed record | Simpler than Salesforce: no deletes port, no `maxGap`. The author decides whether such rows stay in the replica with their status (recommended, since accountants ask for voided documents) or are routed to the deletes port. |
+| Paging is by `page` and `pageSize` (default 100, at most 1000), with a stable default order by `UpdatedDateUTC` and id. A request that would return more than 100,000 invoices is refused. | Internal to the subgraph. A FULL load of a large organisation takes hundreds of calls and many minutes, which the refresh job, its window and its timeout already allow for. |
+| Dates arrive as `/Date(1439434356790)/` | The connector converts them. The store sees CloverDX dates (D26). |
+| One connection reads one organisation | The organisation is an identity parameter, or belongs to the library's configuration. Each organisation is its own replica, and the ACL keeps them apart. |
+| Preview and browsing calls count against the API quota | This is where replicas help most: Wrangler previews and source browsing read the replica (D14) and cost no API calls at all. |
+
+**What the check changes**
+
+1. **Child rows need "replace by parent" (added to D40).** An invoice response carries its `LineItems` as a nested list, and Wrangler needs flat records, so a library offers *Invoices* and *Invoice lines* as two connectors. When an invoice changes, Xero returns the invoice with its current lines. A line that was removed is simply absent; nothing reports its `LineItemID` as deleted. A merge by `delta.key` would leave the removed line in the replica until the next reconcile. The capability therefore gains **`delta.groupKey`**: when it is set (here `InvoiceID`), the store first deletes every stored row whose group key occurs in the delta, then inserts the delta's rows. The subgraph does not have to know what the replica holds. This applies equally to Salesforce child objects read through a parent.
+
+2. **Several replicas from one extraction (open, Q29).** *Invoices* and *Invoice lines* come from the same API calls. As two independent replicas they call the API twice, and they are refreshed at different moments, so a line can refer to an invoice version the other replica does not hold yet. A replica subgraph with several outputs, feeding a group of replicas that are swapped together, would solve both. It is not designed here.
+
+3. **Limits per source, not only per store (added to the operational rules).** An API with a small quota per connection must be protected from the store's own parallelism: two replicas of the same library must not refresh at once just because `datastore.replica.maxConcurrentRefreshes` allows it. The capability's `defaults` may give **`maxConcurrentRefreshes`** for the library, and the instance's `minOnDemandInterval` already limits manual refreshes. A subgraph that is told to slow down (HTTP 429) waits and continues; the refresh fails only when its timeout is reached.
+
+4. **Reports are FULL only, and multiply.** Endpoints such as a profit and loss report take a date range and return a computed result with no change timestamp. Each parameter combination is its own FULL replica. That is correct but can produce many small replicas, so the licence limit `maxDataStoreReplicas` (D25) and `dropIfUnusedFor` matter more for such a library than for Salesforce.
+
+**Conclusion.** The concept holds: the two-layer split, the paired subgraph with opaque state, the freshness contract and the required reconcile all fit Xero without change, and D40's move of change detection into the subgraph is what makes it fit. The check found one gap in the delta contract (`groupKey`, now added), one missing limit (per library), and one extension worth designing later (replica groups, Q29).
 
 ---
 
