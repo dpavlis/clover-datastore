@@ -182,6 +182,8 @@ The platform has no "tree finished" signal, and daemon children can outlive the 
 
 **When a tree counts as failed** (kept from D21). If *any* member run ended `ERROR`, `ABORTED`, `TIMEOUT` or `UNKNOWN`, even when the root handled the failure and finished `FINISHED_OK`. A crash is covered: the runs of a crashed node are set to `UNKNOWN` when the node restarts or is declared dead, and the sweeper then applies the switch ([§7.6](#76-detecting-that-a-tree-has-finished)).
 
+**Restarting a failed job does not adopt its kept data** (Q25, decided 1 December 2026). A restart starts a new root and so a new, empty run namespace. Where the keep switch preserved the failed tree's data, the restarted job can read it read-only by its stored name (`run_<rootRunId>`), passed in as a job parameter. This is to be revisited if restart-from-checkpoint becomes a product feature.
+
 The outcome is computed at `RELEASING` from the members' run records (the same `root_run_id` query as [§7.6](#76-detecting-that-a-tree-has-finished)), so no member needs to report anything.
 
 **Where the switch is set.** It is read once, for the root job, through the existing job configuration (`GraphConfigManager.getPropertyValue`), so it can be set at any of the usual levels:
