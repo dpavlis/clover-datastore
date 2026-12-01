@@ -80,9 +80,15 @@ The two layers combine as follows:
 
 ## 8.3 Identity and parameters
 
-**D38 (proposed).** Replica identity is: library instance + connector path + the normalised **identity** parameters, sorted by name.
+**D38 (proposed, revised 1 December 2026).** Replica identity is: library reference + connector path + the normalised **identity** parameters, sorted by name.
 
-- **The library instance is named without its version.** An installed library's sandbox code is `name[_version][~libraryId]`, for example `DataCatalogCoverageLib_0.6`, and that code is what a `.wsrc` stores in `libraryCode`. The identity uses the name and the library id and leaves the version out. Otherwise every upgrade would orphan all replicas of the library. How Wrangler sources are re-pointed after an upgrade is still to be confirmed (Q23).
+- **The library reference includes the version, as the consumer names it.** An installed library's sandbox code is `name[_version][~libraryId]`, for example `DataCatalogCoverageLib_0.6`, and that code is what a `.wsrc` stores in `libraryCode`. The identity is the library name, the library id and the version *as referenced*. From CloverDX 7.7 the version may be the special value **`latest`**, which stands for the highest installed version.
+  - A replica defined on `latest` serves the sources that reference `latest`, and an upgrade does not orphan it. This is the recommended form, and the default when a replica is created.
+  - A replica defined on a fixed version serves only sources that reference that version. Two versions of a library can be installed side by side with different connector logic, so they must not share a replica. (The first draft of D38 left the version out, which would have let them.)
+  - A source on a fixed version and a replica on `latest` do not match, even while `latest` resolves to that version. The match must not change by itself on the next upgrade.
+- **When `latest` moves to a new version**, the replica's next refresh runs the new version's connector or replica subgraph, and is a FULL refresh with an empty `REPLICA_STATE`: the new subgraph may detect changes differently, and the old state means nothing to it. The current snapshot stays served meanwhile, unless the output metadata changed (below).
+- **Moving a fixed-version replica to another version** is an edit of the instance in the Replicas page ([§8.10](#810-management-in-the-server-console-d41)). It keeps the data and triggers the same FULL refresh. This closes Q23: sources follow `latest` by themselves, and fixed versions are moved deliberately.
+- *To verify against 7.7:* how a `.wsrc` stores a reference to `latest`.
 - **A change to the library's configuration forces a rebuild.** A connector's endpoint and credentials come from the library's `library.prm` and its OAuth2 connection, and an admin can change both in place. Pointing the same library at another Salesforce org changes every row without changing the identity. So when `LibraryManager` reports a configuration change (the notification that already clears Wrangler preview caches), each replica of that library is marked `INCOMPATIBLE`: it is not served, and its next refresh is a FULL rebuild. Two installations of one library, such as production and sandbox, have different library ids and so different replicas.
 - **Normalisation** is: trim surrounding whitespace; for a parameter of a list type (`fields`, `sortKey`), split, trim and, for `projection` parameters, sort the items. Values are otherwise compared exactly, including case.
 - **Secure parameters** enter the identity as a salted hash of the decrypted value. The catalog stores them encrypted with the server's secure-parameter key, and the admin UI, REST and MCP never return them.
@@ -90,7 +96,7 @@ The two layers combine as follows:
 - **`projection` parameters are matched by containment, not equality.** A `projection` parameter is a list of output fields (`FIELDS` in the example). A replica serves a source whose identity parameters are equal and whose projection list is a **subset** of the replica's. The reader then selects only the requested columns, in the requested order. The author declares a parameter as `projection` only if each item is an output field name and leaving an item out changes nothing but that column. When several replicas could serve a source, the one with the fewest fields is used. This is not the parameter-to-predicate pushdown deferred below: no row filter is derived.
 - `NUM_OF_PREVIEW_RECORDS` is never part of the identity. `LibraryManager` already excludes it from connector parameters.
 - **Values must be concrete.** Wrangler applies runtime parameter values to the source before conversion (`WranglerManager.loadWModelAttributes`, called from `translateJobForExecution`). A value can still contain a `${…}` reference that is resolved only when the generated graph runs. The resolver expands such references against the sandbox's parameters before hashing, the same values the generated graph would see. If a reference cannot be resolved at that point (for example it depends on a value known only at graph runtime), the source does not match any replica: it is read live and the run logs a warning naming the parameter (D15). *To verify in P3:* the generated graph links no parameter file today (`MGraph.addParameterFile` has no callers), so which values a `${…}` reference in a connector parameter actually resolves to must be confirmed before the resolver is built.
-- **The library version is not part of the identity.** On every use, the connector's current output metadata is compared with the replica's `connectorSchemaHash`. A mismatch marks the replica `INCOMPATIBLE`. It is not served, and the next refresh is a FULL rebuild.
+- **The output metadata is checked on every use.** The connector's current output metadata is compared with the replica's `connectorSchemaHash`. A mismatch marks the replica `INCOMPATIBLE`. It is not served, and the next refresh is a FULL rebuild. Each snapshot also records the version that `latest` resolved to (`libraryVersion`, [§8.5](#85-freshness-metadata)).
 - **Pushdown parameters, which answer a narrower request from a broader replica, are deferred** (former Q8). They need a parameter-to-predicate mapping that only the connector author can define, and identity-only matching is correct, if wasteful.
 - **Connectors that use the caller's own credentials are not replicable** in the first release (former Q13, see [§8.8](#88-security)).
 
@@ -111,7 +117,7 @@ The two layers combine as follows:
 
 | Element | Direction | Meaning |
 |---|---|---|
-| `REPLICA_MODE` | in | `FULL` or `DELTA`: what the store asks for. `FULL` on the first load, on `fullReconcile`, after `maxGap`, after a schema or configuration change, and on an admin's "rebuild". Otherwise `DELTA`, if the capability has a `delta` block. |
+| `REPLICA_MODE` | in | `FULL` or `DELTA`: what the store asks for. `FULL` on the first load, on `fullReconcile`, after `maxGap`, after a schema, configuration or library version change, and on an admin's "rebuild". Otherwise `DELTA`, if the capability has a `delta` block. |
 | `REPLICA_STATE` | in | The opaque state string this subgraph returned from its last successful refresh. Empty on the first load. The store never interprets it: a timestamp, a token or a small JSON document are all fine. |
 | `REPLICA_LAST_REFRESH` | in | Start time of the last successful refresh, in UTC |
 | Port 0 | out | For `FULL`: every row. For `DELTA`: new and changed rows. |
@@ -235,7 +241,7 @@ Stored per snapshot. Exposed through REST, MCP and the admin UI, in the Wrangler
 | `rows`, `bytes` | Size |
 | `replicaState` | The opaque state the replica subgraph returned (D40). It is passed back on the next refresh and never used to judge freshness. |
 | `batchNo` | Number of the delta batch for a delta refresh (D29) |
-| `connectorSchemaHash`, `libraryVersion` | Detect drift after a library upgrade |
+| `connectorSchemaHash`, `libraryVersion` | Detect drift after a library upgrade. `libraryVersion` is the concrete version that produced the snapshot, also when the replica is defined on `latest` (D38). |
 | `state` | `REQUESTED`, `EMPTY`, `FRESH`, `STALE`, `EXPIRED`, `REFRESHING`, `REFRESH_FAILED`, `INCOMPATIBLE`, `DORMANT` |
 | `lastAccessAt`, `accessCount` | Feeds `dropIfUnusedFor` and usage reporting |
 
