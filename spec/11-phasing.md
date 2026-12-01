@@ -36,6 +36,11 @@ P2 and P3 can be built in parallel. The phases are built in the order of their n
 
 **Phases added on 1 December 2026.** The MCP tools, the Server Console pages for browsing the catalog, and the Designer dataset picker were named in the spec but placed in no phase. They are now specified ([§10.5](10-components-and-apis.md#105-mcp-tools) to [§10.7](10-components-and-apis.md#107-designer-optional)) and are phases P6, P7 and P8. Until P7, the user interfaces of the store are the *Data* tab of the execution history (P2) and the Replicas page (P3); everything else goes through components and REST.
 
+**What the gates test against (decided 1 December 2026).**
+
+- **Database.** Every test that talks to a database runs on **PostgreSQL 18.6**, in a database kept for this purpose. The store is still written for PostgreSQL, Oracle and SQL Server: each has its dialect, DDL and patches. For Oracle and SQL Server the gates check the generated SQL and DDL as text, in unit tests, and nothing more. Where a criterion below says "all three databases", it means executed on PostgreSQL and generated correctly for the other two. Neither Oracle nor SQL Server is declared supported until the same tests have run against it, which is a separate step after these phases.
+- **Licence.** The licence gate answers "enabled" for now ([§5.8](05-architecture.md#58-licensing)). That every entry point asks the gate, and refuses when it says no, is tested in unit tests that replace the gate's answer. It is not tested on a deployed Server until a real licence property exists.
+
 Exit criteria per phase:
 
 - **P0**:
@@ -49,7 +54,7 @@ Exit criteria per phase:
 - **P1**:
   - The acceptance statements A1 to A7 ([§11.1](#111-acceptance-statements)) give the reference result from REST and from a graph, for a caller without a row policy and for one with it, where the policy is applied below each scan.
   - A statement with a correlated subquery, a common table expression, a window function and a `UNION` gives the same result on all three databases. `INSERT INTO … SELECT` writes its rows without any passing through the engine, and is refused on a replica (D42).
-  - Without the `dataStore` licence module, every store entry point refuses with a licence message.
+  - Every store entry point asks the licence gate, and refuses with a licence message when the gate says the Data Store is not licensed. With `datastore.enabled=false` on the deployed Server, every entry point refuses with a message saying the store is switched off.
   - A namespace linked to a sandbox follows a change of that sandbox's permissions at once.
   - A date written on a node in one JVM time zone reads back as the same instant on a node in another.
   - A truncate waits for a leased writer on another node to finish, and no new lease is issued meanwhile (D32).
@@ -98,7 +103,7 @@ Exit criteria per phase:
 - **P5**: each extension gets its exit criteria when it is scheduled.
 - **P6**:
   - Each read tool returns what the matching REST call returns to the same user, including the effect of a row policy.
-  - Without the licence module, with the group switched off, or for a caller without `mcp_data_store`, the tools are absent from the tool list.
+  - With the group switched off, or for a caller without `mcp_data_store`, the tools are absent from the tool list. The same holds when the licence gate says no.
   - `store_query` refuses an `INSERT` and names `store_insert`. Both write tools are in the Designer's gated list.
   - A result over the row or text limit is cut, and the answer says how to get the rest.
   - `store_replica_refresh` inside `minOnDemandInterval` joins the last refresh or is refused with the time of the next allowed one.

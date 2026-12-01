@@ -285,6 +285,8 @@ wrangler.staging.mainSourceMinBytes=   # main file sources at least this large a
 | `maxDataStoreReplicas` (optional) | Number of replica instances in states other than `REQUESTED` | Approving or creating one more is refused. Existing replicas keep refreshing. |
 | `maxDataStoreBytes` (optional) | Total stored size across all namespaces (shared, scratch, run, replica, staged), from catalog statistics | A warning at 90 %. Above 100 %, writes that grow storage are refused, except replica refreshes of existing replicas. Reads, drops and truncates always work. |
 
+**How it is built (decided 1 December 2026).** Every licence check is in the code from the first phase, at the places this table names, but all of them ask one class, the store's licence gate, and nothing else reads the licence. Until the licence format carries the Data Store properties, that class answers "enabled" and "no limit". When the licence gets its properties, only that class changes: it then reads the property that says whether the Data Store is enabled, and the limits. No check has to be found and added later.
+
 When a limit is absent, it does not apply. Packaging can therefore change in the licence file without code changes. The limits are a new kind of licence property, next to the seat counts in `LicenseMaxUserCounts` but not a user count, and are read by `LicenseBean`.
 
 ---

@@ -93,11 +93,12 @@ These go into every subagent brief, by reference to this section.
 5. **Compatibility surfaces are named in the commit message** when touched: `plugin.xml` entries, `IAuthorityProxy`, `ServerFacade`, REST and SOAP contracts, JAXB import and export, database patches, configuration keys, permissions (`Operation`), licence modules.
 6. **Deviations.** If the code contradicts the spec, or a decision cannot be built as written, the agent stops the package, writes down what it found with file and line, proposes an alternative, and waits. The orchestrator collects these in the deviation log (`.doc/specifications/CLO-XXXXX_Data-Store_deviations.md` in the product repository) and passes them to the product owner. The spec is then changed by pull request in this repository, never silently in code.
 7. **Names in the spec are proposals** (routes, property keys, class names, table names). Use them unless a nearby convention in the code says otherwise, and log each rename as a deviation so the spec follows.
-8. **Feature switch.** With `datastore.enabled=false` (the default) and with no `dataStore` licence module, the Server must behave exactly as before the branch. Every phase gate re-checks this.
-9. **Three databases.** Anything that produces SQL or DDL is written and tested for PostgreSQL, Oracle and SQL Server from the start. A package is not finished on one database.
-10. **No secrets** in code, tests, logs or commits. Test credentials live in files outside the repository that the rig reads.
-11. **Orientation files.** A phase that adds a subsystem adds or updates `.ai/modules/datastore.md`: short, factual, checked against the code.
-12. **Report honestly.** A subagent's final message says what changed, which tests ran with their counts, what was not done, and what it is unsure of. `BUILD SUCCESSFUL` is not a test result for `integrationTest`; the counts in `cloveretl.server/build/test-results/integrationTest/TEST-*.xml` are.
+8. **Feature switch.** With `datastore.enabled=false` (the default), the Server must behave exactly as before the branch. Every phase gate re-checks this.
+9. **Three dialects, one live database.** Anything that produces SQL or DDL is written for PostgreSQL, Oracle and SQL Server from the start, behind the dialect layer. It is executed and tested on PostgreSQL 18.6 only. For Oracle and SQL Server the package has unit tests that check the generated SQL and DDL as text. Dialect-specific code that could not be run is marked in the code and listed in the gate report as *not verified against a live database*.
+10. **Licence checks.** Every entry point asks the store's licence gate ([§5.8](05-architecture.md#58-licensing)). No other code reads the licence, and no check is left out because the gate answers yes today.
+11. **No secrets** in code, tests, logs or commits. Test credentials live in files outside the repository that the rig reads.
+12. **Orientation files.** A phase that adds a subsystem adds or updates `.ai/modules/datastore.md`: short, factual, checked against the code.
+13. **Report honestly.** A subagent's final message says what changed, which tests ran with their counts, what was not done, and what it is unsure of. `BUILD SUCCESSFUL` is not a test result for `integrationTest`; the counts in `cloveretl.server/build/test-results/integrationTest/TEST-*.xml` are.
 
 ### Models
 
@@ -126,14 +127,56 @@ Work package **`S0.1`** (Sonnet) builds this once. It lives outside the product 
 
 | Part | Requirement |
 |---|---|
-| Server under test | A Tomcat 11 instance used only for this work, with its own `CATALINA_BASE`, ports, workspace and system database. The agent may stop, redeploy and restart it at will. It never touches a Server the product owner uses for other work. |
+| Server under test | A fresh Tomcat 11 installation that the product owner provides for this work, at a path given to the agent. The agent sets up its ports, workspace and system database, and may stop, redeploy and restart it at will. It never touches any other Tomcat or Server on the machine. |
 | Build | `./gradlew :cloveretl.server:tomcatPlainWar` from the repository root produces `clover-plain.war` (check the output path the task reports, under `cloveretl.server/build/`). Engine plugins and webapps changed by a package are rebuilt by the same task; a frontend change needs the webapps built from local sources, not taken from the artifact repository (see the `collectWebappsFromSources` task in `cloveretl.server/build.gradle`). |
 | Deploy | A script: stop Tomcat, replace the deployed web application with the new WAR, start, wait until the login answers. Every gate uses the script, so a deployment is always the same steps. |
-| Store databases | PostgreSQL, SQL Server and Oracle in containers, each with an owner account and a DML-only worker account (D31). A switch selects which one `datastore.*` points to. The versions are the ones the Data Manager supports. |
-| Cluster | A second node of the Server under test, on the same system database, for the criteria that name another node or a failover (P1, P2). |
-| Licences | One development licence with the `dataStore` module and one without. The product owner supplies both. |
+| Store database | PostgreSQL 18.6, in a fresh database named `cl_datastore` whose credentials the product owner provides. All tests that talk to a database use it; there is no Oracle or SQL Server instance. The account provided is the owner account. The DML-only worker account (D31) is a second role, `cl_datastore_worker`, created with the script below. Tests create what they need and remove it, so the database can be reused; nothing else may be stored in it. |
+| Cluster | A second node for the criteria that name another node or a failover (P1, P2): a second `CATALINA_BASE` on the same Tomcat installation, with its own ports, on the same system database. |
+| Licence | The licence the development build already runs with. No special licence is needed: the store's licence gate answers "enabled" until the licence format has the Data Store properties ([§5.8](05-architecture.md#58-licensing)). |
 | External source (P3, P4) | A Xero developer app and a Xero demo company for the reference library, with the OAuth2 credentials kept outside the repository. The product owner supplies them. There is no Salesforce testing. Xero limits calls per minute and per day, so the tests against it are few, run one at a time, and are not part of every gate re-run: they run once per gate, after everything else passes. |
 | Logs | `all.log` of the Server under test is read after every gate run for errors, also when all tests pass. |
+
+### The worker role
+
+The worker account of the test database is the role `cl_datastore_worker`. It may log in, connect to `cl_datastore` and use the schema that holds the data tables, and nothing more. Rights on tables are not given here: the Server core grants `SELECT`, `INSERT`, `UPDATE` and `DELETE` table by table when it creates a data table, and never on a table with a row policy or on a catalog table ([§5.3](05-architecture.md#53-data-plane-how-records-travel)).
+
+The script is run once, by a superuser or the owner of the database, connected to `cl_datastore`. The agent runs it if the account it was given may create roles; otherwise the product owner does. It assumes the data tables are in the schema `public`. The password is chosen by whoever runs it and is kept with the other credentials, outside the repository.
+
+```sql
+-- 1. The role: login only, nothing else
+CREATE ROLE cl_datastore_worker
+  LOGIN
+  NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS
+  CONNECTION LIMIT 50
+  PASSWORD '<password>';
+
+-- 2. Database: may connect, may not create schemas or temporary tables
+REVOKE ALL ON DATABASE cl_datastore FROM cl_datastore_worker;
+REVOKE TEMPORARY ON DATABASE cl_datastore FROM PUBLIC;
+GRANT CONNECT ON DATABASE cl_datastore TO cl_datastore_worker;
+
+-- 3. Schema: may see objects in it, may not create any
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+REVOKE ALL ON SCHEMA public FROM cl_datastore_worker;
+GRANT USAGE ON SCHEMA public TO cl_datastore_worker;
+
+-- 4. Limits for a session of this role
+ALTER ROLE cl_datastore_worker SET statement_timeout = '0';
+ALTER ROLE cl_datastore_worker SET idle_in_transaction_session_timeout = '10min';
+```
+
+- **No blanket grants.** `GRANT … ON ALL TABLES` and `ALTER DEFAULT PRIVILEGES` are never used for this role: either would also cover the catalog tables and the tables with a row policy.
+- **`REVOKE TEMPORARY … FROM PUBLIC`** takes temporary tables from every role of the database except its owner. That is right for a database used only for these tests.
+- **`CONNECTION LIMIT 50`** is a ceiling for the test setup. It must be at least `datastore.worker.pool.maxSize` times the number of workers.
+- **Check.** The query below lists the role's table rights. It returns nothing before the Server has created a data table, and afterwards only data tables without a row policy. The worker account tests of `P0.7` run it and fail on any other row.
+
+```sql
+SELECT table_schema, table_name, privilege_type
+FROM information_schema.role_table_grants
+WHERE grantee = 'cl_datastore_worker';
+```
+
+### Kinds of test
 
 Three kinds of test are used, all of them existing mechanisms:
 
@@ -151,13 +194,13 @@ Every phase ends with the same procedure. The orchestrator runs it; it does not 
 2. **Build** the WAR from a clean tree. All unit tests of the touched modules pass.
 3. **Deploy** to the Server under test with the deploy script and restart it.
 4. **Feature-off check** (rule 8): with the store disabled, the Server starts without store errors, and the baseline tests of Step 0 give the baseline result.
-5. **Feature-on run**, once per database (PostgreSQL, Oracle, SQL Server): the phase's integration tests and graph scenarios, then those of all earlier phases.
+5. **Feature-on run** against PostgreSQL 18.6: the phase's integration tests and graph scenarios, then those of all earlier phases. The unit tests of the Oracle and SQL Server dialects ran in step 2.
 6. **Exit criteria.** Each criterion of the phase in [§11](11-phasing.md#11-phasing) is mapped to at least one automated test that names it. The tables below give the mapping. A criterion that cannot be automated is tested by hand and the steps are written into the report.
 7. **Debug and fix.** A failure is reproduced, its cause found in the code or in the spec, and fixed in a follow-up package with a regression test. Then the gate restarts from step 2. A failure caused by the spec goes to the deviation log and waits for the product owner.
-8. **Report.** `.doc/specifications/CLO-XXXXX_Data-Store_P<n>-gate.md` in the product repository: the commit tested, the test counts per database, each exit criterion with its test and result, the defects found and fixed, open deviations, and what was tested by hand.
+8. **Report.** `.doc/specifications/CLO-XXXXX_Data-Store_P<n>-gate.md` in the product repository: the commit tested, the test counts, each exit criterion with its test and result, the defects found and fixed, open deviations, and what was tested by hand.
 9. **Stop.** The orchestrator hands the report to the product owner and does not start the next phase until told to. This is the point at which the product owner may ask for a push or a pull request.
 
-A gate passes only when every criterion passes on all three databases, the feature-off check passes, and the log shows no new errors.
+A gate passes only when every criterion passes on PostgreSQL, the dialect unit tests for Oracle and SQL Server pass, the feature-off check passes, and the log shows no new errors. The report lists what was not verified against a live Oracle or SQL Server.
 
 ## 14.7 P0: proof of concept
 
@@ -169,22 +212,22 @@ Goal: prove the three risky mechanisms before the catalog is built. P0 code is k
 | P0.2 | Store configuration and data sources: the `datastore.*` keys, owner pool, worker pool that cannot be reached by JNDI name | `S/datastore/`, `config.properties`, worker configuration | [§5.3](05-architecture.md#53-data-plane-how-records-travel), [§5.7](05-architecture.md#57-configuration-proposed-keys), D31 | Opus |
 | P0.3 | SQL compile spike: a dataset `SELECT` parsed and validated by Calcite and rendered for each database | `S/datastore/query/` | [§10.2](10-components-and-apis.md#102-sql-scope-d42), [§11.1](11-phasing.md#111-acceptance-statements) | Opus |
 | P0.4 | Lease prototype: the engine contract, the lease executor in the worker, bulk load through the worker pool, and the proxied mode for comparison | `E/datastore/`, `IAuthorityProxy`, `ServerAuthorityProxy`, `ServerAuthorityProxyApiImpl` | [§5.3](05-architecture.md#53-data-plane-how-records-travel), D31, D32 | Opus |
-| P0.5 | The acceptance model of [§11.1](11-phasing.md#111-acceptance-statements): the generator with a fixed seed, the reference results computed in Java, and the test that runs A1 to A8 on each database. P1 reuses it. | `src/integrationTest/.../datastore/` | [§11.1](11-phasing.md#111-acceptance-statements) | Sonnet |
-| P0.6 | Throughput measurement: a graph that loads a fixed data set through a lease and through proxied mode, on each database, with the numbers written to the report | Test rig, `cloveretl.test.scenarios` | [§11](11-phasing.md#11-phasing) P0 | Sonnet |
+| P0.5 | The acceptance model of [§11.1](11-phasing.md#111-acceptance-statements): the generator with a fixed seed, the reference results computed in Java, and the test that runs A1 to A8 on PostgreSQL and checks the SQL generated for Oracle and SQL Server as text. P1 reuses it. | `src/integrationTest/.../datastore/` | [§11.1](11-phasing.md#111-acceptance-statements) | Sonnet |
+| P0.6 | Throughput measurement: a graph that loads a fixed data set through a lease and through proxied mode, on PostgreSQL, with the numbers written to the report | Test rig, `cloveretl.test.scenarios` | [§11](11-phasing.md#11-phasing) P0 | Sonnet |
 | P0.7 | Worker account checks as integration tests: no DDL, no catalog tables, no grant on a table with row policy | `src/integrationTest/.../datastore/` | [§5.6](05-architecture.md#56-security), D31 | Sonnet |
 
 **Gate P0.** Criteria of [§11](11-phasing.md#11-phasing) P0:
 
 | Criterion | Tested by |
 |---|---|
-| Acceptance statements A1 to A8 | P0.5, on each database. In P0 the statements run through the compiler and the store's owner connection; components and REST come in P1. |
+| Acceptance statements A1 to A8 | P0.5, executed on PostgreSQL, with the generated Oracle and SQL Server statements checked as text. In P0 the statements run through the compiler and the store's owner connection; components and REST come in P1. |
 | A 10M-row load through a lease reaches at least half the rate of `DBOutputTable`; proxied mode measured | P0.6. The three loads run one after the other on the same worker, database and data, each three times, and the median is compared. |
 | Output metadata per statement; `SELECT *` shows no system column; compile time and heap reported | P0.5 for the first two, a measurement in P0.3 for the third |
 | Worker account restrictions | P0.7 |
 | Worker pool not reachable by JNDI name (D31) | A graph with a DB connection naming the pool's JNDI name fails to open it |
 | Data Manager test suite passes on the extracted layer | The Step 0 baseline, re-run. Same counts, no new failures. |
 
-The P0 report also answers: is the lease model fast enough to keep, and did Calcite need workarounds on any database? A "no" changes P1 and goes to the product owner before P1 starts.
+The P0 report also answers: is the lease model fast enough to keep, and did Calcite need workarounds for any dialect? A "no" changes P1 and goes to the product owner before P1 starts.
 
 ## 14.8 P1: store core
 
@@ -192,7 +235,7 @@ The P0 report also answers: is the lease model fast enough to keep, and did Calc
 |---|---|---|---|---|
 | P1.1 | Catalog tables in the store database and their patches for three databases: namespace, dataset, schema version, physical table, grant, row policy, lease, tree pin | `web/WEB-INF/dbpatches/` (new directory, as `data_manager_db`), patch runner after `DataManagerDbSchemaUpdate` | [§5.4](05-architecture.md#54-where-the-catalog-lives), [§6.2](06-namespaces.md#62-catalog-model), D5 | Sonnet |
 | P1.2 | Catalog service: shared namespaces, datasets, schema versions, the type model, descriptions with their defaults | `S/datastore/**`, `applicationContext-dataStore.xml` | [§5.5](05-architecture.md#55-type-model), [§6](06-namespaces.md#6-namespaces), [§6.3](06-namespaces.md#63-descriptions-d43), D43 | Opus |
-| P1.3 | Licence module `dataStore`, the optional limits, the permissions `data_store_create` and `data_store_admin`, namespace ACL, sandbox link with grants evaluated at check time, configuration export and import | `LicenseModules`, `LicenseBean`, `Operation`, `S/datastore/`, `persistent/jaxb` | [§5.6](05-architecture.md#56-security), [§5.8](05-architecture.md#58-licensing), [§6.1](06-namespaces.md#61-linking-a-namespace-to-a-sandbox-d24), D24, D25 | Opus |
+| P1.3 | The licence gate: one class that every entry point asks for "enabled" and for the limits, answering yes and no limit for now; the optional limits enforced through it; the permissions `data_store_create` and `data_store_admin`, namespace ACL, sandbox link with grants evaluated at check time, configuration export and import | `LicenseModules`, `LicenseBean`, `Operation`, `S/datastore/`, `persistent/jaxb` | [§5.6](05-architecture.md#56-security), [§5.8](05-architecture.md#58-licensing), [§6.1](06-namespaces.md#61-linking-a-namespace-to-a-sandbox-d24), D24, D25 | Opus |
 | P1.4 | Dataset versions: physical tables, the pointer swap including the recoverable two-phase swap on Oracle, the lease registry with heartbeat, truncate waiting for leases | `S/datastore/`, `S/managedstorage/` | [§5.4](05-architecture.md#54-where-the-catalog-lives), [§6.2](06-namespaces.md#62-catalog-model), D32 | Opus |
 | P1.5 | Tree record and tree pins: one pointer resolution per tree, stored with the tree's namespace record, created even when the tree writes no `run.*` | `S/datastore/`, the start paths listed in Appendix A under *Root run id* | [§6.2](06-namespaces.md#62-catalog-model), [§7.2](07-run-namespaces.md#72-membership-and-identity), D30, D32 | Opus |
 | P1.6 | Structured read: the filter in its text and JSON forms, the query builder, and row policies with their combination rules, applied below every scan | `S/datastore/` | [§10.3](10-components-and-apis.md#103-structured-read), [§5.6](05-architecture.md#56-security), D46 | Opus |
@@ -209,8 +252,8 @@ Order: P1.1 → P1.2 → P1.3 and P1.4 → P1.5 and P1.6 → P1.7 → P1.8 and P
 | Criterion of [§11](11-phasing.md#11-phasing) | Tested by |
 |---|---|
 | Acceptance statements A1 to A7 from REST and from a graph, without and with the row policy | The P0.5 test, extended to send each statement through REST `/query` and through a `StoreQuery` graph, as two users |
-| Correlated subquery, CTE, window function and `UNION` give the same result on all three databases; `INSERT INTO … SELECT` moves no rows through the engine and is refused on a replica | One scenario with a stored expected result, run per database. Tracking shows zero records on the component's edges for the insert. The replica refusal is tested with a namespace of kind `REPLICA` created by the test, since replicas arrive in P3. |
-| No licence module: every entry point refuses | Integration test class run against the Server started with the licence without `dataStore`: each component, each REST route, each CTL function |
+| Correlated subquery, CTE, window function and `UNION` give the same result on all three databases; `INSERT INTO … SELECT` moves no rows through the engine and is refused on a replica | One scenario with a stored expected result, run on PostgreSQL; the statements generated for Oracle and SQL Server are checked as text. Tracking shows zero records on the component's edges for the insert. The replica refusal is tested with a namespace of kind `REPLICA` created by the test, since replicas arrive in P3. |
+| Every entry point asks the licence gate and refuses on no; `datastore.enabled=false` refuses on the deployed Server | Unit tests that replace the gate's answer, one per kind of entry point: each component, each REST route, each CTL function. A test that fails when a new entry point is added without the check. For the switch, an integration test against the Server started with the store disabled. |
 | Linked namespace follows a sandbox permission change at once | Integration test: read succeeds, permission removed, the next read fails, with no restart and no wait |
 | A date reads back as the same instant across JVM time zones | Cluster test with the two nodes started in different time zones |
 | Truncate waits for a leased writer on another node; no new lease meanwhile (D32) | Cluster test |
@@ -247,7 +290,7 @@ Order: P1.1 → P1.2 → P1.3 and P1.4 → P1.5 and P1.6 → P1.7 → P1.8 and P
 | `run.*` without a run record refused, naming `saveRunRecord` (D30) | Graph scenario |
 | *Data* tab lists the datasets and the switch value | Selenium test in `cloveretl.server.gui.test`, following `.ai/conventions/selenium.md` |
 | History purge respects `RETAINED` and a running daemon member (D30) | Integration test that triggers the purge |
-| Publish of a `publishTo` table moves no rows on any database (D33) | Per database: the physical table id before and after is the same table, and the statement log shows no row copy |
+| Publish of a `publishTo` table moves no rows (D33) | On PostgreSQL: the physical table id before and after is the same table, and the statement log shows no row copy |
 | Upload session invisible until commit, abandoned one dropped (D34) | Integration test |
 
 ## 14.10 P3: replicas
@@ -329,7 +372,7 @@ P5 is a list of independent extensions: SQL join pushdown for lookups, Data Mana
 | Criterion of [§11](11-phasing.md#11-phasing) | Tested by |
 |---|---|
 | Each read tool returns what REST returns to the same user, row policy included | Integration test that makes both calls and compares, as two users |
-| Tools absent without licence, with the switch off, or without `mcp_data_store` | Integration test of the tool list in each of the three states |
+| Tools absent with the switch off or without `mcp_data_store`, and when the licence gate says no | Integration test of the tool list for the first two, a unit test with the gate's answer replaced for the third |
 | `store_query` refuses an `INSERT`; both write tools gated | Integration test, and a unit test of the gated list |
 | A cut result says how to continue | Integration test on the 100,000-row acceptance dataset |
 | `store_replica_refresh` inside `minOnDemandInterval` | Integration test with the test connector |
@@ -375,8 +418,8 @@ Built only when the product owner asks for it after P7.
 | # | Item | Needed for |
 |---|---|---|
 | 1 | Confirm the commit rule of [§14.4](#144-rules-for-every-agent) (rule 2), or replace it | Step 0 |
-| 2 | Development licences with and without the `dataStore` module. Until P1.3 adds the module, say how a development build gets one. | Gate P1 |
-| 3 | Database versions for the rig, and whether Oracle may run in a container on the build machine | Step 0 |
+| 2 | The path of the fresh Tomcat 11 installation | Step 0 |
+| 3 | The credentials of the PostgreSQL 18.6 database `cl_datastore`, and the password of the worker role `cl_datastore_worker` if the product owner creates it ([§14.5](#145-test-environment)) | Step 0 |
 | 4 | A Xero developer app, a demo company and its OAuth2 credentials | P3.10, gates P3 and P4 |
 | 5 | Whether P6 and P7 stay after P5 or move forward to follow P3 | After gate P3 |
 
