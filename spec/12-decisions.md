@@ -47,6 +47,7 @@
 | D42 | SQL scope (issue #3) | Full SQL over store datasets in `StoreQuery`, REST and MCP: joins, grouping, sub-selects, set operations, window functions, and `INSERT INTO … SELECT`. No `UPDATE`, `DELETE`, `MERGE` or `CREATE TABLE AS` for now (Q27, agreed). Database functions from a shipped allow-list (Q28, agreed). Compiled by the core, so ACL, row policy and pins always apply. | proposed |
 | D43 | Descriptions | Namespaces and datasets have an optional `description`. The store writes a default only for longer-lived objects it knows something about (job-created shared and `RETAINED` datasets, scratch namespaces, replicas, staged files), marked `AUTO` and never overwriting a user's text. | proposed |
 | D44 | Database replicas | A replica kind `DATABASE`: a database connection plus a table or query, with a generated refresh graph and an optional delta by change column. Read by name with `StoreReader` or `StoreQuery`; no silent substitution of `DBInputTable`. | proposed |
+| D45 | Replica groups (Q29) | One run of a replica subgraph can feed several replicas, each on its own ports. The members share schedule, state and snapshot number, are swapped in one transaction and are pinned together. Supporting this is agreed; the design is proposed. | proposed |
 
 ---
 
