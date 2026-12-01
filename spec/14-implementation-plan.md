@@ -44,36 +44,33 @@ The orchestrator needs all of these before Step 0. It stops and asks if one is m
 
 Done once, in this order, before any product code changes.
 
-**1. Create the Jira ticket.** Project `CLO`, issue type *New Feature*.
+**1. The Jira ticket exists.** It was created on 1 December 2026 in project `CLO`, issue type *New Feature*. The agent does not create another one.
 
-| Field | Value |
+| Key | Summary |
 |---|---|
-| Summary | Data Store: managed datasets in the Server database for jobs, replicas and Wrangler |
-| Description | Adds the Data Store to CloverDX Server: datasets in a store database that jobs read and write through new components (`StoreReader`, `StoreWriter`, `StoreQuery`, `StoreOperation`), with SQL across datasets, namespaces with their own permissions, run-scoped temporary data, replicas of slow sources refreshed on a schedule, a public REST API, and use from Wrangler. Delivered in phases P0 to P5. Specification: https://github.com/dpavlis/clover-datastore (chapter 11 for the phases, chapter 14 for the implementation plan). |
+| `CLO-37994` | Data Store: managed datasets in the Server database for jobs, replicas and Wrangler |
 
-The ticket gets a key, written `CLO-XXXXX` below. If the agent cannot create the ticket itself, it asks the product owner for the key and does not invent one.
+**2. One sub-task per phase** exists under that ticket, nine in all. Each description is the phase's line from the diagram of [§11](11-phasing.md#11-phasing), what the phase needs, and a link to its section here.
 
-**2. Create one sub-task per phase** under that ticket, nine in all. Each description is the phase's line from the diagram of [§11](11-phasing.md#11-phasing) and a link to its section here.
+| Key | Sub-task summary | Section |
+|---|---|---|
+| `CLO-37995` | Data Store P0: proof of concept | [§14.7](#147-p0-proof-of-concept) |
+| `CLO-37996` | Data Store P1: store core | [§14.8](#148-p1-store-core) |
+| `CLO-37997` | Data Store P2: run scopes | [§14.9](#149-p2-run-scopes) |
+| `CLO-37998` | Data Store P3: replicas | [§14.10](#1410-p3-replicas) |
+| `CLO-37999` | Data Store P4: Wrangler | [§14.11](#1411-p4-wrangler) |
+| `CLO-38000` | Data Store P5: advanced | [§14.12](#1412-p5-advanced) |
+| `CLO-38001` | Data Store P6: MCP tools | [§14.13](#1413-p6-mcp-tools) |
+| `CLO-38002` | Data Store P7: Server Console pages | [§14.14](#1414-p7-server-console) |
+| `CLO-38003` | Data Store P8: Designer dataset picker (optional) | [§14.15](#1415-p8-designer-optional) |
 
-| Sub-task summary | Section |
-|---|---|
-| Data Store P0: proof of concept | [§14.7](#147-p0-proof-of-concept) |
-| Data Store P1: store core | [§14.8](#148-p1-store-core) |
-| Data Store P2: run scopes | [§14.9](#149-p2-run-scopes) |
-| Data Store P3: replicas | [§14.10](#1410-p3-replicas) |
-| Data Store P4: Wrangler | [§14.11](#1411-p4-wrangler) |
-| Data Store P5: advanced | [§14.12](#1412-p5-advanced) |
-| Data Store P6: MCP tools | [§14.13](#1413-p6-mcp-tools) |
-| Data Store P7: Server Console pages | [§14.14](#1414-p7-server-console) |
-| Data Store P8: Designer dataset picker (optional) | [§14.15](#1415-p8-designer-optional) |
-
-A sub-task's key is written `CLO-YYYYY` below. A sub-task is moved to *In Progress* when its phase starts and is resolved only after its gate has passed and the product owner has accepted the gate report. Step 0 itself, and anything that belongs to no phase, is committed under the parent key alone.
+Below, `<phase key>` stands for the key of the sub-task of the phase being built. A sub-task is moved to *In Progress* when its phase starts and is resolved only after its gate has passed and the product owner has accepted the gate report. Step 0 itself, and anything that belongs to no phase, is committed under the parent key alone. If more tickets are needed, the agent asks the product owner and does not invent a key.
 
 **3. Create the branch** from the current `master` of the product repository:
 
 ```bash
 git fetch origin
-git switch -c CLO-XXXXX-data-store origin/master
+git switch -c CLO-37994-data-store origin/master
 ```
 
 The name follows the existing branches: the key of the parent ticket, then a short lower-case description with hyphens. All phases are built on this one branch. If the working tree of the product repository has uncommitted changes, the agent does not stash or discard them. It works in a separate git worktree.
@@ -87,11 +84,11 @@ The name follows the existing branches: the key of the parent ticket, then a sho
 These go into every subagent brief, by reference to this section.
 
 1. **`AGENTS.md` of the product repository applies**, with the two exceptions in rule 2. This covers style, the file header, minimal diffs, no new dependencies without a request, reuse before new helpers, and tests next to related tests.
-2. **Commits.** `AGENTS.md` says never to commit without being asked. For this work the product owner's handover of this plan is the request: the orchestrator commits **on the feature branch only**, once per finished work package, after its checks pass. The message has the two-key form used in `git log`, parent first and the phase's sub-task second: `UPDATE: CLO-XXXXX/CLO-YYYYY - <what changed>`. A subagent never commits. Nobody pushes, opens a pull request or merges without the product owner asking for it. *(This rule is the plan's proposal and needs the product owner's confirmation before Step 0.)*
+2. **Commits.** `AGENTS.md` says never to commit without being asked. For this work the product owner's handover of this plan is the request: the orchestrator commits **on the feature branch only**, once per finished work package, after its checks pass. The message has the two-key form used in `git log`, parent first and the phase's sub-task second: `UPDATE: CLO-37994/<phase key> - <what changed>`, for example `UPDATE: CLO-37994/CLO-37996 - …` in P1. A subagent never commits. Nobody pushes, opens a pull request or merges without the product owner asking for it. *(This rule is the plan's proposal and needs the product owner's confirmation before Step 0.)*
 3. **`AGENTS.md` asks for a plan before a large change.** This chapter is that plan for the feature. A subagent still starts each work package by listing the files it will touch and the public surfaces it changes, and the orchestrator checks the list against the package before coding starts.
 4. **Scope.** A work package changes only what its row names. Something found on the way that belongs elsewhere is reported, not fixed.
 5. **Compatibility surfaces are named in the commit message** when touched: `plugin.xml` entries, `IAuthorityProxy`, `ServerFacade`, REST and SOAP contracts, JAXB import and export, database patches, configuration keys, permissions (`Operation`), licence modules.
-6. **Deviations.** If the code contradicts the spec, or a decision cannot be built as written, the agent stops the package, writes down what it found with file and line, proposes an alternative, and waits. The orchestrator collects these in the deviation log (`.doc/specifications/CLO-XXXXX_Data-Store_deviations.md` in the product repository) and passes them to the product owner. The spec is then changed by pull request in this repository, never silently in code.
+6. **Deviations.** If the code contradicts the spec, or a decision cannot be built as written, the agent stops the package, writes down what it found with file and line, proposes an alternative, and waits. The orchestrator collects these in the deviation log (`.doc/specifications/CLO-37994_Data-Store_deviations.md` in the product repository) and passes them to the product owner. The spec is then changed by pull request in this repository, never silently in code.
 7. **Names in the spec are proposals** (routes, property keys, class names, table names). Use them unless a nearby convention in the code says otherwise, and log each rename as a deviation so the spec follows.
 8. **Feature switch.** With `datastore.enabled=false` (the default), the Server must behave exactly as before the branch. Every phase gate re-checks this.
 9. **Three dialects, one live database.** Anything that produces SQL or DDL is written for PostgreSQL, Oracle and SQL Server from the start, behind the dialect layer. It is executed and tested on PostgreSQL 18.6 only. For Oracle and SQL Server the package has unit tests that check the generated SQL and DDL as text. Dialect-specific code that could not be run is marked in the code and listed in the gate report as *not verified against a live database*.
@@ -197,7 +194,7 @@ Every phase ends with the same procedure. The orchestrator runs it; it does not 
 5. **Feature-on run** against PostgreSQL 18.6: the phase's integration tests and graph scenarios, then those of all earlier phases. The unit tests of the Oracle and SQL Server dialects ran in step 2.
 6. **Exit criteria.** Each criterion of the phase in [§11](11-phasing.md#11-phasing) is mapped to at least one automated test that names it. The tables below give the mapping. A criterion that cannot be automated is tested by hand and the steps are written into the report.
 7. **Debug and fix.** A failure is reproduced, its cause found in the code or in the spec, and fixed in a follow-up package with a regression test. Then the gate restarts from step 2. A failure caused by the spec goes to the deviation log and waits for the product owner.
-8. **Report.** `.doc/specifications/CLO-XXXXX_Data-Store_P<n>-gate.md` in the product repository: the commit tested, the test counts, each exit criterion with its test and result, the defects found and fixed, open deviations, and what was tested by hand.
+8. **Report.** `.doc/specifications/CLO-37994_Data-Store_P<n>-gate.md` in the product repository: the commit tested, the test counts, each exit criterion with its test and result, the defects found and fixed, open deviations, and what was tested by hand.
 9. **Stop.** The orchestrator hands the report to the product owner and does not start the next phase until told to. This is the point at which the product owner may ask for a push or a pull request.
 
 A gate passes only when every criterion passes on PostgreSQL, the dialect unit tests for Oracle and SQL Server pass, the feature-off check passes, and the log shows no new errors. The report lists what was not verified against a live Oracle or SQL Server.
