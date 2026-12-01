@@ -5,7 +5,7 @@
 flowchart LR
   P0["P0 · PoC<br/>Calcite compile on 3 DBs<br/>lease executor + worker pool,<br/>lease vs proxied throughput,<br/>extract managed storage layer"] --> P1["P1 · Store core<br/>shared namespaces, catalog, descriptions,<br/>Reader/Writer/Query with full SQL,<br/>dataset versions: pointer swap, tree pins,<br/>lease registry, REST read + small writes + tokens,<br/>ACL + row policy"]
   P1 --> P2["P2 · Run scopes<br/>run + scratch namespaces, lifetimes,<br/>cleanup + sweeper, keep switch, publish, quotas,<br/>Execution History Data tab,<br/>REST upload sessions"]
-  P1 --> P3["P3 · Replicas<br/>FULL + DELTA refresh by<br/>paired replica subgraph, database replicas,<br/>schedules, freshness contract, retention,<br/>Replicas page, reference Salesforce library"]
+  P1 --> P3["P3 · Replicas<br/>FULL + DELTA refresh by<br/>paired replica subgraph, replica groups,<br/>database replicas,<br/>schedules, freshness contract, retention,<br/>Replicas page, reference Salesforce library"]
   P3 --> P4["P4 · Wrangler<br/>SourceReplicaProvider, matching + substitution,<br/>requests + approvals, replica-fed previews,<br/>source browse, staged files,<br/>lookup index + storeLookup"]
   P2 --> P4
   P4 --> P5["P5 · Advanced<br/>SQL join pushdown for lookups,<br/>DM foreign datasets, replica<br/>change feed, JSON container types,<br/>materialised queries"]
@@ -24,6 +24,7 @@ P2 and P3 can be built in parallel. Three changes came out of the re-check:
 
 - **Tree pins and the pointer swap moved from P2 to P1.** P3 did not depend on P2 on paper, but did in fact.
 - **Everything that needs a Wrangler source moved from P3 to P4:** replica requests and approvals (D16), identity matching with projection containment (D38), substitution (D37). In P3 a replica is created by an admin and read by name.
+- **Replica groups (D45) are in P3, not later.** The group is part of the catalog model and of the wrapper graph, and adding it after replicas exist would mean migrating every replica.
 - **P3 delivers a reference library.** No Salesforce connector ships with the product today, and several P3 criteria need one. P3 therefore includes a reference Salesforce library with a connector and a replica subgraph. It is also the worked example for connector authors.
 
 Not placed in any phase, because the spec does not define them yet: a Server Console page for browsing namespaces and datasets, and the Designer dataset picker. The review proposed both. Without the first, P1 has no user interface besides REST.
@@ -70,6 +71,7 @@ Exit criteria per phase:
   - A FULL refresh that returns more than `maxShrink` fewer rows is refused.
   - A delta refresh applies Salesforce tombstones as deletes, and a gap longer than `maxGap` escalates to FULL.
   - With `delta.groupKey`, a child row removed at the source disappears from the replica when its parent arrives in a delta (D40, [§8.12](08-replicas.md#812-check-against-a-second-source-xero)).
+  - Two replicas fed by one replica subgraph are refreshed by one run and become visible in the same transaction. When one of them fails validation, neither changes. A job that reads one and later the other gets the same snapshot of both (D45).
   - Two replicas of a library whose capability sets `maxConcurrentRefreshes: 1` never refresh at the same time.
   - Each delta refresh keeps its delta batch under snapshot retention.
   - A `DATABASE` replica of a table is created from a connection and a table name alone, refreshes in full, and with `delta.changeColumn` picks up inserted and updated rows (D44).

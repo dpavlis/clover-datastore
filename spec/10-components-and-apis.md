@@ -22,7 +22,7 @@ The table above lists routes. An application outside CloverDX needs more than ro
 
 - A token belongs to a Server user, typically a service account, and acts with that user's grants and row policy attributes. It can be narrowed further to named namespaces and to `READ` or `WRITE`.
 - Tokens are created and revoked by the user or by a `data_store_admin`, have an expiry, and are shown once. The store keeps a hash.
-- Whether the token is a new store object or reuses an existing Server mechanism is open (Q24).
+- The token is an object of the store, kept in its catalog (Q24, decided 1 December 2026). It is separate from the session tokens and the MCP OAuth2 access tokens that `S/security/HttpAuthenticator` already handles: those identify a signed-in person or an MCP client, and cannot be narrowed to namespaces.
 - Every call is recorded in the store audit with the token's id.
 
 **Reading.**
@@ -101,7 +101,7 @@ datastore.rest.defaultRateLimit=
 - **Functions of the store's own database** are also accepted, provided they are on an allow-list of side-effect-free functions for that dialect. The validator marks such a statement *not portable*, and Designer shows the mark. This gives developers what the database offers without tying every deployment to the smallest common set.
 - The allow-list is the agreed rule (Q28, decided 1 December 2026). The list for each dialect ships with the product and is extended by release, not by configuration: a function is added only after it is checked to have no side effects and no access outside the statement's datasets.
 
-**Not supported in the first release:** `UPDATE`, `DELETE` and `MERGE` statements, and DDL such as `CREATE TABLE … AS SELECT`. Rows are changed through `StoreWriter` (upsert, replace) and datasets are created through `StoreOperation`. Whether these statements should follow is Q27.
+**Not supported, by decision (Q27, 1 December 2026):** `UPDATE`, `DELETE` and `MERGE` statements, and DDL such as `CREATE TABLE … AS SELECT`. Rows are changed through `StoreWriter` (upsert, replace) and datasets are created through `StoreOperation`. This holds for now and can be revisited once the first release is in use.
 
 ---
 

@@ -1,19 +1,17 @@
 # 13. Open questions
 
-Audited 1 December 2026. Of 29 questions raised so far, 8 are open and 21 are answered.
+Audited 1 December 2026. Of 29 questions raised so far, 4 are open and 25 are answered. Q20, Q24, Q27 and Q29 were decided on 1 December 2026.
 
 ## 13.1 Open
 
-| # | Question | Relates to | Needed by |
-|---|---|---|---|
-| Q20 | Default of `datastore.lease.mode`: `ALL` (as D4 has it), or `SYSTEM_JOBS`, so that object ACL is a hard boundary unless a deployment opts out? The P0 throughput comparison of leased and proxied loads should inform this ([§5.3](05-architecture.md#53-data-plane-how-records-travel)). | D31 | End of P0 |
-| Q21 | Above what table size should an admin choose `IN_PLACE` for an incremental replica, given the cost of one in-database copy per refresh on each of the three databases? A measurement, not a design choice. | D35 | P3 |
-| Q22 | Is `OPT_IN` the right default for `substitution`, or should a new replica apply to all matching sources once the admin has seen the impact list? | D37 | P4 |
-| Q24 | API tokens for applications: a new store object, or an existing Server mechanism? | D34 | P1 |
-| Q25 | Should restarting a failed job let the new tree adopt the kept run namespace of the tree it came from? A restart always starts a new root today, so the restarted job cannot address the old tree's `run.*` data except read-only by name ([§7.3](07-run-namespaces.md#73-dataset-lifetimes-inside-a-run-namespace)). | D30, D39 | P2 |
-| Q26 | May a replica subgraph write to the store itself, instead of only emitting records for the store to apply? Emitting keeps validation, atomic swap and snapshots uniform. Writing directly would give the author full freedom and lose those guarantees. | D40 | P3 |
-| Q27 | Should dataset SQL also accept `UPDATE`, `DELETE`, `MERGE` and `CREATE TABLE … AS SELECT`? | D42 | After P1 |
-| Q29 | Should one replica subgraph be able to feed a group of replicas that are refreshed and swapped together, for sources that deliver parent and child records in one response (Xero invoices and their lines, [§8.12](08-replicas.md#812-check-against-a-second-source-xero))? | D40 | After P3 |
+Each open question carries a suggested answer, to be approved or changed by the product owner.
+
+| # | Question | Relates to | Needed by | Suggested |
+|---|---|---|---|---|
+| Q21 | Above what table size should an admin choose `IN_PLACE` for an incremental replica, given the cost of one in-database copy per refresh on each of the three databases? A measurement, not a design choice. | D35 | P3 | Keep `COPY_AND_SWAP` as the default at every size and fix no row or byte threshold. Instead, the Replicas page shows the measured copy time of each refresh, and recommends `IN_PLACE` when the copy takes more than a quarter of the refresh interval or the extra table does not fit the storage quota. P3 measures the copy on the three databases to confirm that the rule is usable. |
+| Q22 | Is `OPT_IN` the right default for `substitution`, or should a new replica apply to all matching sources once the admin has seen the impact list? | D37 | P4 | Keep `OPT_IN`. A new replica should never change what an existing job reads without someone choosing it. `ALL_MATCHING` stays one click away for an admin who has seen the impact list. |
+| Q25 | Should restarting a failed job let the new tree adopt the kept run namespace of the tree it came from? A restart always starts a new root today, so the restarted job cannot address the old tree's `run.*` data except read-only by name ([§7.3](07-run-namespaces.md#73-dataset-lifetimes-inside-a-run-namespace)). | D30, D39 | P2 | No, not in the first release. With D39 the data of a failed tree is dropped by default, so adoption would work only for jobs that set the keep switch. Where it was kept, the restarted job can read it read-only by the stored name, passed in as a job parameter. Revisit if restart-from-checkpoint becomes a product feature. |
+| Q26 | May a replica subgraph write to the store itself, instead of only emitting records for the store to apply? Emitting keeps validation, atomic swap and snapshots uniform. Writing directly would give the author full freedom and lose those guarantees. | D40 | P3 | No. The replica subgraph only emits records. Validation, the atomic swap, snapshots, pinning and replica groups (D45) all depend on the store applying the result. An author who needs full freedom writes an ordinary job that loads a shared dataset; that is a dataset with a schedule, not a replica. |
 
 ## 13.2 Answered
 
@@ -40,8 +38,12 @@ Audited 1 December 2026. Of 29 questions raised so far, 8 are open and 21 are an
 | Q17 | Staged file datasets for main Excel/CSV sources as well, or only for lookup sources? | D18 | decided |
 | Q18 | Should incremental refresh move from P5 into P3? | D19 (yes) | decided |
 | Q19 | Data service requests using `run.*`? | D23 | decided |
+| Q20 | Default of `datastore.lease.mode`: `ALL` (as D4 has it), or `SYSTEM_JOBS`, so that object ACL is a hard boundary unless a deployment opts out? The P0 throughput comparison of leased and proxied loads should inform this ([§5.3](05-architecture.md#53-data-plane-how-records-travel)). | `ALL`, as D4 has it (D31) | decided |
 | Q23 | How are Wrangler sources re-pointed when a library is upgraded and its sandbox code changes? | D38 as revised: sources and replicas that reference version `latest` (CloverDX 7.7) follow an upgrade by themselves; a fixed version is moved deliberately. | proposed |
+| Q24 | API tokens for applications: a new store object, or an existing Server mechanism? | API tokens as an object of the store (D34, [§10.1](10-components-and-apis.md#101-rest-for-applications-d34)) | decided |
+| Q27 | Should dataset SQL also accept `UPDATE`, `DELETE`, `MERGE` and `CREATE TABLE … AS SELECT`? | No, not for now (D42, [§10.2](10-components-and-apis.md#102-sql-scope-d42)) | decided |
 | Q28 | Functions in dataset SQL: the portable set plus an allow-list of the store database's own functions, or the portable set only? | The allow-list ([§10.2](10-components-and-apis.md#102-sql-scope-d42)) | decided |
+| Q29 | Should one replica subgraph be able to feed a group of replicas that are refreshed and swapped together, for sources that deliver parent and child records in one response (Xero invoices and their lines, [§8.12](08-replicas.md#812-check-against-a-second-source-xero))? | Yes: D45 ([§8.13](08-replicas.md#813-replica-groups-d45)) | decided; the design of D45 is proposed |
 
 ---
 

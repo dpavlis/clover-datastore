@@ -50,6 +50,7 @@ erDiagram
   DATASET ||--o| REPLICA_DEF : "may be"
   PHYSICAL_TABLE ||--o{ LEASE : "in use by (D32)"
   NAMESPACE ||--o{ TREE_PIN : "pins for its tree (D32)"
+  REPLICA_GROUP ||--|{ REPLICA_DEF : "refreshes together (D45)"
   REPLICA_DEF ||--o{ REFRESH_RUN : "history"
   REPLICA_DEF ||--o{ SNAPSHOT : "retains"
   NAMESPACE {
@@ -104,10 +105,17 @@ erDiagram
     string source_kind "CONNECTOR JOB DATABASE FILE"
     string source_ref
     string param_hash
-    string refresh_job "replica subgraph, optional (D40)"
-    string replica_state "opaque, from the last committed refresh (D40)"
+    long group_id "always set; a group of one unless D45 applies"
+    string output_ports "this member's ports of the replica subgraph (D45)"
     string freshness_policy
     string retention_policy
+  }
+  REPLICA_GROUP {
+    long id
+    string refresh_job "replica subgraph, optional (D40)"
+    string replica_state "opaque, from the last committed refresh (D40)"
+    string schedule_policy
+    long current_snapshot_no "one number across the members"
   }
   SNAPSHOT {
     long table_id

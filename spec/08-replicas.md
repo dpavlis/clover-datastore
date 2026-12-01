@@ -112,7 +112,7 @@ The two layers combine as follows:
 | Declared in `library.json` | `sources[].path` (exists today) | `sources[].replica.refreshJob` |
 | Called | When the source is read live | When a replica of it is refreshed |
 | Parameters | The connector's public parameters | The same public parameters, plus the `REPLICA_*` parameters below |
-| Output | Port 0: the connector's records | Port 0: records, in the connector's output metadata. Port 1 (optional): the keys of deleted records. |
+| Output | Port 0: the connector's records | Port 0: records, in the connector's output metadata. Port 1 (optional): the keys of deleted records. A subgraph that feeds several replicas has such a pair of ports per replica ([§8.13](#813-replica-groups-d45)). |
 
 **Contract of the replica subgraph**
 
@@ -130,7 +130,7 @@ The replica manager generates a **wrapper graph**: `SUBGRAPH(replica subgraph, p
 
 - execution history, logs, worker placement and the job queue all apply
 - its run id is recorded as `refreshRunId`
-- the replica subgraph does not write to the store itself. It only emits records, so every refresh passes the same validation and swap (whether it may write directly is Q26).
+- the replica subgraph does not write to the store itself. It only emits records, so every refresh passes the same validation and swap (whether it may write directly is Q26, suggested: no).
 
 **A connector without a replica subgraph** can still be replicated. The wrapper then runs the connector itself and treats its output as `FULL`. This costs the author nothing and suits sources small enough to reload each time.
 
@@ -407,13 +407,64 @@ The replica design was worked out on Salesforce. This section checks it against 
 
 1. **Child rows need "replace by parent" (added to D40).** An invoice response carries its `LineItems` as a nested list, and Wrangler needs flat records, so a library offers *Invoices* and *Invoice lines* as two connectors. When an invoice changes, Xero returns the invoice with its current lines. A line that was removed is simply absent; nothing reports its `LineItemID` as deleted. A merge by `delta.key` would leave the removed line in the replica until the next reconcile. The capability therefore gains **`delta.groupKey`**: when it is set (here `InvoiceID`), the store first deletes every stored row whose group key occurs in the delta, then inserts the delta's rows. The subgraph does not have to know what the replica holds. This applies equally to Salesforce child objects read through a parent.
 
-2. **Several replicas from one extraction (open, Q29).** *Invoices* and *Invoice lines* come from the same API calls. As two independent replicas they call the API twice, and they are refreshed at different moments, so a line can refer to an invoice version the other replica does not hold yet. A replica subgraph with several outputs, feeding a group of replicas that are swapped together, would solve both. It is not designed here.
+2. **Several replicas from one extraction (now D45).** *Invoices* and *Invoice lines* come from the same API calls. As two independent replicas they call the API twice, and they are refreshed at different moments, so a line can refer to an invoice version the other replica does not hold yet. A replica subgraph with several outputs, feeding a group of replicas that are swapped together, solves both ([§8.13](#813-replica-groups-d45)).
 
 3. **Limits per source, not only per store (added to the operational rules).** An API with a small quota per connection must be protected from the store's own parallelism: two replicas of the same library must not refresh at once just because `datastore.replica.maxConcurrentRefreshes` allows it. The capability's `defaults` may give **`maxConcurrentRefreshes`** for the library, and the instance's `minOnDemandInterval` already limits manual refreshes. A subgraph that is told to slow down (HTTP 429) waits and continues; the refresh fails only when its timeout is reached.
 
 4. **Reports are FULL only, and multiply.** Endpoints such as a profit and loss report take a date range and return a computed result with no change timestamp. Each parameter combination is its own FULL replica. That is correct but can produce many small replicas, so the licence limit `maxDataStoreReplicas` (D25) and `dropIfUnusedFor` matter more for such a library than for Salesforce.
 
-**Conclusion.** The concept holds: the two-layer split, the paired subgraph with opaque state, the freshness contract and the required reconcile all fit Xero without change, and D40's move of change detection into the subgraph is what makes it fit. The check found one gap in the delta contract (`groupKey`, now added), one missing limit (per library), and one extension worth designing later (replica groups, Q29).
+**Conclusion.** The concept holds: the two-layer split, the paired subgraph with opaque state, the freshness contract and the required reconcile all fit Xero without change, and D40's move of change detection into the subgraph is what makes it fit. The check found one gap in the delta contract (`groupKey`, now added), one missing limit (per library), and one extension, replica groups, which the product owner decided to support (D45).
+
+## 8.13 Replica groups (D45)
+
+**D45 (Q29, decided 1 December 2026: supported; the design below is proposed). One run of a replica subgraph can feed several replicas.** When a source returns two or more entities from one read, and each entity is its own replica, they are refreshed by one run and become visible together. Xero invoices with their lines are the example ([§8.12](#812-check-against-a-second-source-xero)). An order with its items and payments, or a Salesforce parent queried with its children, is the same case.
+
+**Capability.** Connectors of one library that share an extraction name the same `refreshJob` and say which of its output ports are theirs:
+
+```json
+{ "path": "graph/subgraph/XeroInvoices.sgrf",
+  "replica": { "refreshJob": "graph/subgraph/XeroInvoicesReplica.sgrf",
+               "ports": { "records": 0, "deletes": 1 },
+               "delta": { "key": ["InvoiceID"] } } },
+{ "path": "graph/subgraph/XeroInvoiceLines.sgrf",
+  "replica": { "refreshJob": "graph/subgraph/XeroInvoicesReplica.sgrf",
+               "ports": { "records": 2 },
+               "delta": { "key": ["LineItemID"], "groupKey": ["InvoiceID"] } } }
+```
+
+- Connectors that name the same `refreshJob` form a **group**. Without `ports`, a connector is alone on ports 0 and 1, as in D40.
+- The members must declare the same identity parameters, because one run serves all of them with one set of values. `library.json` is refused at installation if they differ.
+- `REPLICA_MODE`, `REPLICA_STATE`, `replicaResult` and `replicaState` exist once per group. The subgraph answers `FULL` or `DELTA` for all its outputs together.
+
+**Instances.** Each member is still a replica of its own, with its own dataset name, description, readers, retention and Wrangler matching. What the members share is everything about *when and how* data arrives:
+
+| Per group | Per member |
+|---|---|
+| Schedule, window, `fullReconcile`, `apply`, refresh principal | Dataset name, description (D43), ACL and row policy |
+| `REPLICA_STATE`, `asOf`, state (`FRESH`, `STALE`, …), refresh history | `delta.key`, `delta.groupKey`, validation (`maxShrink`) |
+| Freshness target and `hardExpiry` | `substitution` (D37), snapshot retention count, usage figures |
+
+- An admin chooses which members to materialise. The output of a member without an instance is discarded by the wrapper graph.
+- Adding a member later makes the group's next refresh a FULL one, since the new member has no data to apply a delta to.
+- A request from Wrangler for one member (D16) shows the admin the whole group, with the other members offered as options.
+
+**Refresh.** The wrapper graph connects every materialised member's ports to its own staged tables and runs the subgraph once.
+
+1. Each member's result is validated on its own.
+2. If every member passes, all pointers are swapped **in one catalog transaction**. With `IN_PLACE`, all merges run in one database transaction.
+3. If one member fails, nothing is swapped for any member, the old `REPLICA_STATE` is kept and the group is `REFRESH_FAILED`.
+
+Readers therefore never see lines of an invoice version that the invoice replica does not hold.
+
+**Reading.** A group has one snapshot number across its members.
+
+- A tree that pins one member pins the same snapshot of the others at that moment (D32), so a job that reads invoices first and lines ten minutes later gets matching data, even if a refresh ran in between.
+- Retention keeps or drops the members' tables of one snapshot together, and *Roll back* in the Replicas page moves the whole group.
+- `StoreQuery` joins members like any other datasets. Inside one statement they are always from the same snapshot.
+
+**Management.** The Replicas page ([§8.10](#810-management-in-the-server-console-d41)) shows a group as one row that expands to its members. *Refresh now*, *Pause*, *Purge data* and *Roll back* act on the group. Rows, size, readers and *Used by* are shown per member.
+
+**Limits of the first release.** A group lives inside one library and one `refreshJob`. A `JOB` replica can be a group, with the ports given in the instance. A `DATABASE` replica cannot: each table or query is refreshed by itself ([§8.11](#811-database-replicas-d44)).
 
 ---
 
