@@ -8,7 +8,7 @@
 | Primary user | A data steward editing rows in a UI | Jobs, Wrangler, REST and AI agents |
 | Unit of work | A row or cell, with status workflow and approval | A set: bulk load, query, swap |
 | Volumes | Thousands to low millions, human-reviewable | Millions and up (replicas of CRM objects, staging) |
-| Audit | Per-cell audit table for every data set | Per-operation audit (who loaded or queried what). Optional row audit columns. |
+| Audit | Per-cell audit table for every data set | Per-operation audit (who loaded or queried what). Optional row audit columns (D47). |
 | Schema | Six column types. Layout stored as a serialized Java object (`layout_binary`). | Full CloverDX type system, versioned schemas |
 | Lifetime | Long-lived, with row retention | Long-lived, run-scoped or replica-managed |
 | Access control | Per data set role (READ_ONLY…ADMIN) | Per namespace and dataset ACL **plus row policy** |
@@ -40,7 +40,7 @@ The split lands as the first change of P0, reviewable on its own. **DM behaviour
 - Store tables use the `DS_` prefix (and `DSR_` for run tables), optionally in their own DB schema.
 - The store has its own patch table, so the two patch streams never interfere.
 - Sharing is valid only when the Data Manager is configured locally (`DataManagerLocation.LOCAL`). In `REMOTE` mode the DM data lives on another Server and there is no local database to share. A store configured with `type=datamanager` then refuses to start and logs the reason.
-- Co-location is what makes [§4.3.1](#43-integration-points-with-the-data-manager) possible, because the query compiler executes in a single database (Base §1). With separate databases, everything except joins with DM data still works.
+- Co-location is what makes [§4.3.1](#43-integration-points-with-the-data-manager) possible, because the query compiler executes in a single database. With separate databases, everything except joins with DM data still works.
 
 ## 4.3 Integration points with the Data Manager
 

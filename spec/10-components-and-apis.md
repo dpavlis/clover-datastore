@@ -1,20 +1,22 @@
-# 10. Components and APIs: delta to Base §4–§8
+# 10. Components and APIs
 
 
 | Element | Purpose | Notes |
 |---|---|---|
-| `StoreReader` | Structured read of `ns.dataset` (Base §4) | Metadata from the catalog (`MetadataProvider`), freshness options for replicas, output of freshness info as dictionary or graph properties |
-| `StoreWriter` | Append, upsert or replace into `ns.dataset` (Base §8) | `createIfMissing` with lifetime, expected schema version, batch and commit size, rejected-record port |
-| `StoreQuery` | Dataset SQL (Base §5, [§10.2](#102-sql-scope-d42)): a `SELECT` with output records, or an `INSERT INTO … SELECT` with a row count | Result metadata derived from the compiler at design time through the server |
-| `StoreOperation` | Jobflow-style control: CREATE, DROP, TRUNCATE, ALTER, PUBLISH, REFRESH_REPLICA, WAIT_FRESH, plus CREATE_NAMESPACE, EXTEND_TTL and DROP_NAMESPACE for scratch namespaces (D20) | One operation per input record, like the file operation components |
+| `StoreReader` | Structured read of `ns.dataset` ([§10.3](#103-structured-read)) | Metadata from the catalog (`MetadataProvider`), freshness options for replicas, output of freshness info as dictionary or graph properties |
+| `StoreWriter` | Append, upsert, delete by key or replace into `ns.dataset` ([§10.4](#104-writing)) | `createIfMissing` with lifetime, expected schema version, batch and commit size, rejected-record port |
+| `StoreQuery` | Dataset SQL ([§10.2](#102-sql-scope-d42)): a `SELECT` with output records, or an `INSERT INTO … SELECT` with a row count | Result metadata derived from the compiler at design time through the server |
+| `StoreOperation` | Jobflow-style control: CREATE, DROP, TRUNCATE, ALTER ([§10.8](#108-dataset-definition-and-its-changes)), PUBLISH, REFRESH_REPLICA, WAIT_FRESH, plus CREATE_NAMESPACE, EXTEND_TTL and DROP_NAMESPACE for scratch namespaces (D20) | One operation per input record, like the file operation components |
 | `storeLookup` | Lookup table over a lookup index | [§9.5](09-wrangler.md#95-lookups) |
 | CTL functions (D28) | `boolean storeExists(string name)`, `long storeRowCount(string name)`, `date storeAsOf(string name)` (null unless a replica), `string storeState(string name)` (the replica state, or `ACTIVE`) | Read-only metadata for jobflow conditions, in `cloveretl.ctlfunction.commercial`. They resolve `run.*` within the calling run and need `READ`. Server runs only, like the components. No data access or SQL from CTL: rows are read through components, or through `storeLookup` with CTL's existing `lookup(name).get(key)` syntax. |
 | REST | `/api/rest/data-store/v1/namespaces`, `/datasets/{ns}.{name}/schema`, `/records`, `/query`, `/replicas`, `/replicas/{id}`, `/replicas/{id}/refresh`, `/purge`, `/pause`, `/resume` (D41), `/replicas/{id}/snapshots`, `/replicas/{id}/changes?since=N` (P5, D29) | Public, OpenAPI-first like the DM public API |
-| MCP | `store_list`, `store_schema`, `store_read`, `store_query`, `store_replica_status`, `store_replica_refresh` | Read tools first. Write tools gated in the Designer like `ToolConfirmation.GATED`. |
+| MCP | `store_list`, `store_schema`, `store_read`, `store_query`, `store_insert`, `store_replica_status`, `store_replica_refresh` | [§10.5](#105-mcp-tools). Write tools gated in the Designer like `ToolConfirmation.GATED`. |
+| Server Console | *Data Store* pages: catalog browser, access, API tokens, and the Replicas page | [§10.6](#106-server-console-data-store-pages), [§8.10](08-replicas.md#810-management-in-the-server-console-d41) |
+| Designer | Dataset picker and `StoreQuery` validation (optional) | [§10.7](#107-designer-optional) |
 
 ## 10.1 REST for applications (D34)
 
-The table above lists routes. An application outside CloverDX needs more than routes: an identity that is not a person, pages that stay consistent, and a safe way to load data. Base §4 and §8 define the read and write operations themselves; this section adds what the API needs around them.
+The table above lists routes. An application outside CloverDX needs more than routes: an identity that is not a person, pages that stay consistent, and a safe way to load data. [§10.3](#103-structured-read) and [§10.4](#104-writing) define the read and write operations themselves; this section adds what the API needs around them.
 
 **D34 (proposed). The public REST API is a full client of the store, read and write, with these rules.**
 
@@ -31,7 +33,7 @@ The table above lists routes. An application outside CloverDX needs more than ro
 |---|---|
 | Paging | `GET /datasets/{ns}.{name}/records?limit=…` returns a `next` cursor. The cursor is a keyset position (the last key, or `__src_row`), not an offset, so deep pages cost the same as the first. |
 | Consistency | The first page pins the dataset's current physical table and returns a **snapshot token** inside the cursor ([§6.2](06-namespaces.md#62-catalog-model)). Later pages read the same table, even after a publish or a refresh. The token expires after `datastore.rest.snapshotTtl` without use, and an expired one gets `410 Gone`, which tells the client to start again. |
-| Filter, sort, fields | As Base §4. Sorting by anything but the key needs an index on the dataset, or the request is refused above a row limit. |
+| Filter, sort, fields | As [§10.3](#103-structured-read), with the filter in its JSON form. Sorting by anything but the key needs an index on the dataset, or the request is refused above a row limit. |
 | Freshness | For a replica, the response carries `asOf` and the replica's state. The request may state `maxStaleness` and `onStale` ([§8.6](08-replicas.md#86-consumer-contract-and-snapshot-pinning)), except `LIVE`. |
 | Schema | `GET …/schema` returns the fields and the schema version, also as JSON Schema. |
 
@@ -43,6 +45,7 @@ The table above lists routes. An application outside CloverDX needs more than ro
 | Idempotency | A write may carry an `Idempotency-Key` header. A repeat of the same key within 24 hours returns the first result and writes nothing, so a client can retry after a timeout without duplicating rows. |
 | Schema | A write states the schema version it was built for. A mismatch is refused with the current version (`409 Conflict`). |
 | Rejected records | The response lists rejected records with their position and reason, up to a limit. The request chooses whether one rejection fails all. |
+| One record by key | For a dataset with a key: `GET`, `PUT`, `PATCH` and `DELETE` on `…/records/{key}`. `PUT` writes the whole row, inserting it if absent. `PATCH` changes the fields given and answers `404` if the row is absent. `DELETE` removes it. A key of several fields is written in key order, separated by commas, each part URL-encoded. A row the caller's row policy hides answers `404` to all four. |
 | Bulk loads | An **upload session**, the REST form of build-then-publish ([§7.4](07-run-namespaces.md#74-publish-build-in-isolation-swap-atomically)): `POST /datasets/{ns}.{name}/uploads` opens it and returns an id; the client sends any number of chunks (NDJSON or CSV); `POST …/uploads/{id}/commit` publishes with mode `REPLACE`, `APPEND` or `MERGE`; `DELETE` abandons it. Readers see nothing until the commit. |
 | Session storage | A session builds a publishable table (D33) owned by the session. An abandoned session is dropped after `datastore.rest.uploadTtl`. Its storage counts against the caller's quota. |
 
@@ -63,7 +66,7 @@ datastore.rest.defaultRateLimit=
 
 ## 10.2 SQL scope (D42)
 
-**D42 (proposed, [issue #3](https://github.com/dpavlis/clover-datastore/issues/3)). Dataset SQL is full SQL over store datasets, not a restricted query form.** A developer who knows SQL on PostgreSQL, Oracle or SQL Server should be able to write the query they would write there. The same language is accepted by `StoreQuery`, REST `/query` and MCP `store_query`.
+**D42 (proposed, [issue #3](https://github.com/dpavlis/clover-datastore/issues/3)). Dataset SQL is full SQL over store datasets, not a restricted query form.** A developer who knows SQL on PostgreSQL, Oracle or SQL Server should be able to write the query they would write there. The same language is accepted by `StoreQuery`, REST `/query` and the MCP tools `store_query` and `store_insert`.
 
 **What is supported**
 
@@ -79,7 +82,7 @@ datastore.rest.defaultRateLimit=
 | Writing | `INSERT INTO ns.dataset [(fields)] SELECT …` and `INSERT INTO … VALUES …` |
 | Parameters | Named bind parameters, never string substitution |
 
-**How it stays inside the store's rules.** The statement is not sent to the database as written. As Base §5 describes, the core parses and validates it with Calcite against the catalog, then generates SQL in the database's dialect. In that step:
+**How it stays inside the store's rules.** The statement is not sent to the database as written. The core parses and validates it with Calcite against the catalog, then generates SQL in the database's dialect. In that step:
 
 - every `namespace.dataset` is replaced by its pinned physical table ([§6.2](06-namespaces.md#62-catalog-model)), so the statement reads one version of each dataset
 - `READ` is checked on every dataset read, and `WRITE` on the target of an `INSERT`
@@ -87,13 +90,15 @@ datastore.rest.defaultRateLimit=
 - names that are not store datasets are refused. A statement cannot reach catalog tables, other schemas or database functions with side effects.
 - `datastore.query.timeout` and `datastore.query.maxRows` apply
 
+**Result metadata.** The compiler derives the output record from the statement, and `StoreQuery` uses it as its output metadata. A column's name is its alias, or the field name for a plain field; an expression without an alias gets `expr_<position>`. Types map back as: `VARCHAR` to string, `INTEGER` to integer, `BIGINT` to long, `DECIMAL(p,s)` to decimal with the same precision and scale, `DOUBLE` and `FLOAT` to number, `BOOLEAN` to boolean, `TIMESTAMP` to date, `VARBINARY` to byte. A result type outside this list is refused with the column named, and the author adds a `CAST`.
+
 **`INSERT INTO … SELECT`** runs entirely inside the database. No row passes through the engine, so it is the fast way to derive one dataset from others.
 
 - The target may be a shared or scratch dataset, or `run.x`. A replica is never a valid target.
 - It is one transaction, coordinated through the lease registry like any other write (D32), and it counts against quotas.
 - The selected columns must match the target's fields by name, or by position when a field list is given. Types follow the store's type mapping ([§5.5](05-architecture.md#55-type-model)).
 - `StoreQuery` then has no output records. It returns the number of rows written, on an optional output port and in the job log.
-- Through MCP an `INSERT` is a write tool, gated like the other write tools. Through REST it needs a token with `WRITE` (D34).
+- Through MCP an `INSERT` has its own tool, `store_insert`, a write tool gated like the other write tools; `store_query` accepts a `SELECT` only ([§10.5](#105-mcp-tools)). Through REST it needs a token with `WRITE` (D34).
 
 **Functions and portability.** The three databases do not have the same functions.
 
@@ -102,6 +107,197 @@ datastore.rest.defaultRateLimit=
 - The allow-list is the agreed rule (Q28, decided 1 December 2026). The list for each dialect ships with the product and is extended by release, not by configuration: a function is added only after it is checked to have no side effects and no access outside the statement's datasets.
 
 **Not supported, by decision (Q27, 1 December 2026):** `UPDATE`, `DELETE` and `MERGE` statements, and DDL such as `CREATE TABLE … AS SELECT`. Rows are changed through `StoreWriter` (upsert, replace) and datasets are created through `StoreOperation`. This holds for now and can be revisited once the first release is in use.
+
+## 10.3 Structured read
+
+**D46 (proposed). This specification is self-contained.** It was written as an addition to an earlier document, the *Dataset Store — Technical Specification* of 8 November 2026, and cited it by section number. A reader should not need a second document, and the section numbers cited do not match the copy of that document that survives. The parts that this spec took from it by reference are therefore defined here: the structured read (this section), writing ([§10.4](#104-writing)), the form of a row policy ([§5.6](05-architecture.md#56-security)) and the acceptance statements of P0 and P1 ([§11.1](11-phasing.md#111-acceptance-statements)). They are restated from what the rest of this spec requires of them, and are proposals like any other.
+
+A **structured read** is a request against one dataset with no SQL text. The same request serves `StoreReader`, REST `/records`, MCP `store_read`, Wrangler source browsing ([§9.4](09-wrangler.md#94-previews-and-browsing)) and, for its filter part, row policies.
+
+| Part | Meaning |
+|---|---|
+| Dataset | `namespace.dataset` |
+| Fields | The fields to return, in the order given. Default: all fields in schema order. `__src_row` is returned only when asked for. |
+| Filter | A condition tree, see below. Default: none. |
+| Sort | A list of fields, each ascending or descending. Nulls sort first when ascending and last when descending, on every database. Default: the dataset's key, or `__src_row` when it has none. |
+| Limit and position | A row limit, with an offset (components, Wrangler) or a cursor (REST, [§10.1](#101-rest-for-applications-d34)) |
+| Version | Chosen by the caller's pin ([§6.2](06-namespaces.md#62-catalog-model)). For a replica, the freshness options of [§8.6](08-replicas.md#86-consumer-contract-and-snapshot-pinning). |
+
+**The filter** is a tree of conditions joined by `AND`, `OR` and `NOT`. A condition compares one field with literals:
+
+| Operator | Values |
+|---|---|
+| `=`, `!=`, `<`, `<=`, `>`, `>=` | One |
+| `IN` | A list |
+| `BETWEEN` | Two, both included |
+| `LIKE` | A pattern with `%` and `_`. `ILIKE` ignores case. |
+| `IS NULL`, `IS NOT NULL` | None |
+
+- A value is a literal of the field's type or a named parameter. It is never an expression, a function call or another field. Anything more belongs in dataset SQL ([§10.2](#102-sql-scope-d42)).
+- Date literals are ISO 8601 and are read as UTC when they carry no offset (D26).
+- A comparison with null is never true, as in SQL.
+- String comparison follows the collation of the store database. `ILIKE` and a condition marked `ignoreCase` compare upper-cased values.
+
+The filter has two written forms with the same meaning:
+
+- **Text**, for the `filter` attribute of `StoreReader` and for row policies: `country = 'CZ' AND (amount >= 1000 OR vip = true)`. Graph parameters are resolved before parsing; named parameters are written `:name`.
+- **JSON**, for REST and MCP: `{"and": [{"field": "country", "op": "=", "value": "CZ"}, {"or": [ … ]}]}`.
+
+**Rules**
+
+- The store parses the filter itself and builds a parameterised statement from it. No part of the text reaches the database as written, and no Calcite compilation is needed.
+- The caller needs `READ`. The caller's row policy is added to the filter with `AND`.
+- An unknown field, or a value that does not fit the field's type, is refused with the field named.
+- Sorting or filtering a large dataset by a field without an index is allowed in a graph. REST and MCP refuse it above a row limit ([§10.1](#101-rest-for-applications-d34)).
+- `StoreReader` takes its output metadata from the catalog, limited to the requested fields.
+
+## 10.4 Writing
+
+Restated under D46, proposed. Rows are written by `StoreWriter`, by REST ([§10.1](#101-rest-for-applications-d34)) and by `INSERT` in dataset SQL ([§10.2](#102-sql-scope-d42)). All need `WRITE`; creating a dataset needs `MANAGE`.
+
+**The key.** A dataset may declare a key: one or more fields that are unique and not null. It is set by `StoreOperation CREATE` or `ALTER`, or by `createIfMissing`, and is enforced by a unique index. Every row also has the system column `__src_row`, an ordinal the store assigns on arrival; it gives a stable order to datasets without a key. Further indexes, the allowed schema changes, row audit columns and retention are in [§10.8](#108-dataset-definition-and-its-changes).
+
+**Modes of `StoreWriter`**
+
+| Mode | Effect | Needs a key |
+|---|---|---|
+| `APPEND` | Inserts every record | No |
+| `UPSERT` | Updates the row with the same key, inserts the others | Yes |
+| `DELETE` | Deletes the rows whose key equals the key of an incoming record. Other fields of the record are ignored. | Yes |
+| `REPLACE` | Loads the records into a new physical table and then moves the dataset's pointer to it ([§6.2](06-namespaces.md#62-catalog-model)). Readers see the old content until the swap and the new content after it, never a mixture. An empty input makes the dataset empty. | No |
+
+`TRUNCATE` is not a writer mode. It is a `StoreOperation`, done by the core ([§5.3](05-architecture.md#53-data-plane-how-records-travel)).
+
+**Rules**
+
+- **Fields are matched by name.** A record field missing from the dataset is refused. A dataset field missing from the record gets its default, or null; if it is not nullable and has no default, the write is refused before the first row.
+- **Schema version.** The writer may state the schema version it expects. A mismatch fails, or, for an additive change with `allowSchemaUpgrade`, adds the new fields first ([§5.5](05-architecture.md#55-type-model)).
+- **`createIfMissing`** creates the dataset from the input metadata, with the lifetime, key and description given on the component ([§6.3](06-namespaces.md#63-descriptions-d43), [§7.3](07-run-namespaces.md#73-dataset-lifetimes-inside-a-run-namespace)).
+- **Transactions.** `REPLACE` is always atomic. For the other modes `commitSize` sets the number of rows per transaction; the default `0` means one transaction for the whole input, so a failed write leaves nothing. With a `commitSize`, the batches committed before a failure stay.
+- **Rejected records.** A record the database refuses (a null in a not-nullable field, a value too long, a duplicate key in `APPEND`) goes to the rejected-record port with its reason. When the port is not connected, the first rejection fails the write. When a batch sent through a bulk API fails, the lease executor sends that batch again row by row to find the rejected ones.
+- **Coordination.** A write holds a lease for its duration (D32). Two writers may append to one dataset at once. `REPLACE`, truncate, alter and drop wait for running leases ([§7.8](07-run-namespaces.md#78-concurrency-inside-a-tree)).
+- **Replicas** are written only by their refresh. Every other write to a replica is refused.
+- **Quotas and the licence limit** are checked when the write starts and again at each commit ([§5.8](05-architecture.md#58-licensing), [§7.12](07-run-namespaces.md#712-quotas)).
+
+## 10.5 MCP tools
+
+Phase P6. The tools give an AI assistant the same access a REST client has, as the calling user, under that user's ACL and row policy.
+
+| Tool | Kind | Does |
+|---|---|---|
+| `store_list` | Read | Namespaces the caller can read, or the datasets of one, each with its description (D43), kind, row count estimate and, for a replica, its state and `asOf` |
+| `store_schema` | Read | Fields, types, key and schema version of one dataset |
+| `store_read` | Read | A structured read ([§10.3](#103-structured-read)) with the filter in JSON form. A page of at most 200 rows, 50 by default. |
+| `store_query` | Read | One `SELECT` in dataset SQL ([§10.2](#102-sql-scope-d42)). An `INSERT` is refused, naming `store_insert`. |
+| `store_insert` | Write | One `INSERT INTO … SELECT` or `INSERT INTO … VALUES`. Returns the number of rows written. |
+| `store_replica_status` | Read | State, `asOf`, last refresh and next scheduled refresh of one replica |
+| `store_replica_refresh` | Write | Starts a refresh of one replica, or joins a running one. Needs `READ` on the replica and observes `minOnDemandInterval`, as every on-demand refresh does ([§8.4](08-replicas.md#84-refresh)). |
+
+- **Group and gate.** The tools form their own group, a new `ToolCategory`, built like the Data Manager group: a configuration switch (`clover.mcp.datastore.enabled`), an endpoint of their own beside the existing ones, and membership of `/mcp/all/v1`. The group is admitted only where the `dataStore` licence module is present and the store is enabled, to a caller who holds `data_store_use` and a new permission `mcp_data_store`. Whether a call spends an AI seat follows the Data Manager group.
+- **Hidden when not available.** Where the gate refuses, the tools are absent from the tool list, not listed and failing.
+- **Limits.** Row and text limits follow the existing `dataset_query` tool: a cap on rows, on the length of one value and on the whole answer, and the statement timeout of `datastore.query.timeout`. A cut answer says how to ask for the rest.
+- **Write tools** are listed in the Designer's `ToolConfirmation.GATED`, so the Designer asks the user before either runs.
+- **Same code path.** The tools call the services behind the REST API and add no logic of their own, so a tool and the matching REST call always agree.
+
+## 10.6 Server Console: Data Store pages
+
+Phase P7. A *Data Store* entry in the Server Console menu, beside *Data Sets*, shown to holders of `data_store_use`. It is the embedded `data-store` web app that already holds the Replicas page ([§8.10](08-replicas.md#810-management-in-the-server-console-d41)). The design review proposed more than this; what is listed here is the first version.
+
+**Catalog browser.** On the left, namespaces grouped by kind: *Shared*, *Replicas*, *Scratch*, *Runs with kept data*. A user sees the namespaces they have `READ` on; a `data_store_admin` sees all. On the right, the datasets of the selected namespace (name, description, rows, size, schema version, last write), or one dataset in tabs:
+
+| Tab | Content | Shown to |
+|---|---|---|
+| **Data** | A read-only grid paged, sorted and filtered on the Server through the structured read ([§10.3](#103-structured-read)). When a row policy applies to the viewer, a banner says the rows are filtered. | `READ` |
+| **Schema** | Fields, types, key; the list of schema versions; download as CloverDX metadata (`.fmt`) | `READ` |
+| **Access** | Explicit grants, and grants derived from a linked sandbox shown separately with their origin (D24). Row policies. Editing for `ADMIN`. | `ADMIN` on the namespace |
+| **Storage** | The current physical table, retired tables waiting to be dropped, and the leases and pins that hold them (D32) | `data_store_admin` |
+
+**Actions**
+
+- Namespace: create, edit the description, link to a sandbox or unlink, set a quota, extend the TTL of a scratch namespace, drop
+- Dataset: edit the description (which makes it a `USER` description, D43), truncate, drop. Truncate and drop first list the leases they would wait for.
+- A run namespace with kept data links to its run in the execution history, whose *Data* tab ([§7.13](07-run-namespaces.md#713-visibility-in-the-execution-history)) links back.
+
+**API tokens.** A page listing the caller's tokens, and for a `data_store_admin` everyone's: create with expiry and limits, show the secret once, revoke (D34).
+
+**API.** The pages use the public REST API. What it lacks (grants, policies, tokens, storage detail) is added to the same OpenAPI document under routes that need `ADMIN` or `data_store_admin`.
+
+Left for later: an overview page with storage by kind and items needing attention, a query console, and the per-dataset *Activity* and *Used by* lists.
+
+## 10.7 Designer (optional)
+
+Phase P8, the last one, and optional: every component works without it, with the dataset name typed by hand and metadata propagated from the Server.
+
+- **Dataset picker** for the dataset attribute of `StoreReader`, `StoreWriter`, `StoreOperation` and `storeLookup`, modelled on the Data Manager's `DataSetSelectionDialog`: the namespaces and datasets the Designer user can read, each with its description, and the fields of the selected one. `run.*` names exist only while a job runs and are typed by hand.
+- **`StoreQuery`**: a *Validate* action that compiles the statement on the Server, shows errors with their position, sets the output metadata and shows the *not portable* mark (D42).
+- **Server projects only.** In a local project the picker and the validation are disabled with a message saying that the Data Store needs a Server (D22).
+
+The Designer reaches the catalog through its existing Server connection. Whether that is the public REST API or new operations of the Server web service is chosen when the phase starts.
+
+## 10.8 Dataset definition and its changes
+
+Four parts of a dataset's definition, taken from the original *Dataset Store* document and not specified until now. All are set by `StoreOperation CREATE` and `ALTER`, by `createIfMissing` on `StoreWriter`, through REST and in the Server Console, and need `MANAGE`.
+
+### Indexes (D49)
+
+- A dataset declares its **key** ([§10.4](#104-writing)) and any number of **indexes**. An index is a list of fields in order, optionally unique.
+- The store creates and names the physical index. Callers never see or use the physical name.
+- Adding or dropping an index does not change the schema version and does not block readers or writers.
+- After a `REPLACE`, a publish or a replica refresh, the new physical table has the same key and indexes. They are built after the load and before the swap.
+- A replica's indexes are set on the replica instance. Wrangler lookup indexes ([§9.5](09-wrangler.md#95-lookups)) are separate and managed by the store itself.
+
+### Schema changes (D49)
+
+**D49 (proposed). `ALTER` makes a fixed set of changes. A change that can lose data must be forced, and a change of meaning is done by building a new dataset.**
+
+| Change | Allowed | Effect |
+|---|---|---|
+| Add a field, nullable or with a default | Yes | New schema version. No rewrite. Writers on the previous version keep working when they opt in ([§10.4](#104-writing), `allowSchemaUpgrade`). |
+| Widen a field: a longer string, integer to long, a decimal with more digits | Yes | New schema version |
+| Change label, description, format or default of a field | Yes | New schema version, no change to the table |
+| Add or drop an index; set, change or remove the key | Yes | No new schema version. Setting a key first checks that the data is unique and not null. |
+| Rename a field | With `force` | New schema version. Readers and writers using the old name fail from then on. |
+| Remove a field | With `force` | New schema version. The data of the field is lost. |
+| Narrow a field, or change its type otherwise | No | Create a new dataset and fill it with `INSERT INTO … SELECT` ([§10.2](#102-sql-scope-d42)), then publish or switch the readers. |
+
+- Every change follows the protocol of [§7.8](07-run-namespaces.md#78-concurrency-inside-a-tree): no new lease is issued, running leases finish, then the change is made.
+- A forced change is recorded in the store audit with the user and the fields affected. The Server Console asks for the dataset's name to be typed before it sends one.
+- A replica's fields follow its connector ([§8.3](08-replicas.md#83-identity-and-parameters)). `ALTER` on a replica accepts only indexes and the description.
+
+### Row audit columns (D47)
+
+**D47 (proposed). A dataset can ask the store to record, for each row, who wrote it and when.** The option `rowAudit` adds system columns that the store fills by itself. A graph author maps nothing.
+
+| Column | Content |
+|---|---|
+| `__ds_created_at`, `__ds_created_by` | When the row was inserted (UTC), and by whom |
+| `__ds_updated_at`, `__ds_updated_by` | The last update. Equal to the created pair until the row is first updated. |
+| `__ds_run_id` | The run that last wrote the row. Null for a write through REST or MCP. |
+
+- **"By whom"** is the principal of [§5.6](05-architecture.md#56-security): the run's executing user for a graph, the token's user for REST, with the token id appended. It is never the database account.
+- **System columns are not part of the logical schema.** `SELECT *` and a read without a field list return logical fields only. A system column is returned when it is named, in a structured read or in SQL, and can be used in a filter. This holds for `__src_row` as well.
+- **They cannot be written.** A record field with a system column's name is refused.
+- **Per mode:** `APPEND` sets all five. `UPSERT` sets the created pair on insert and the updated pair and run id on update. `REPLACE` loads new rows, so all are set anew. `INSERT INTO … SELECT` sets them in the generated statement.
+- **Cost.** The values are the same for every row of one write, so they are sent as constants of the statement and not once per row.
+- **Default.** Off. It is meant for shared datasets that people and applications change. It is not offered for run datasets or replicas, where the tree record and the refresh history already say where the data came from ([§7.2](07-run-namespaces.md#72-membership-and-identity), [§8.5](08-replicas.md#85-freshness-metadata)).
+- **Turning it on later** adds the columns, and existing rows have nulls in them. Turning it off drops them and needs `force`.
+
+This is row-level provenance, not a change history. Who changed which value, and what it was before, stays the Data Manager's job ([§4.1](04-placement.md#41-two-different-products)).
+
+### Retention (D48)
+
+**D48 (proposed). A shared or scratch dataset can have a retention rule: rows older than a period are deleted.**
+
+```yaml
+retention: { field: event_date, deleteAfter: P5Y }
+```
+
+- `field` is a date field of the dataset, or `__ds_created_at` when the dataset has row audit columns.
+- The maintenance task deletes the rows whose `field` is older than `deleteAfter`, in batches, as an ordinary write under the lease registry (D32). It never blocks readers for longer than one batch.
+- Each run is recorded in the store audit with the number of rows deleted. The Server Console shows the rule and the last run on the dataset.
+- A retention rule needs an index on its field. Setting the rule creates one if none exists.
+- Not for run datasets, whose lifetime is the tree's ([§7.3](07-run-namespaces.md#73-dataset-lifetimes-inside-a-run-namespace)), nor for replicas, whose content is the source's ([§8.7](08-replicas.md#87-retention)).
+- **Archiving is not in this version.** The original document also described moving rows to a history table before deleting them (`archiveAfter`). That is left to P5, where it can use native partitioning. Until then, a job that needs the old rows copies them with `INSERT INTO … SELECT` before they expire.
 
 ---
 

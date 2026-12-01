@@ -99,7 +99,7 @@ Two steps, each useful on its own, and one thing deliberately left out:
   - Creating or refreshing a replica invalidates existing cache files for that connector and parameters, using the same mechanism as `notifyLibraryChange` / `notifyDataSetChange`.
 - **Step B: graph-free source browsing.** The connector chain only copies fields and adds a row number, so the Server can serve a *source* view straight from the store:
   - an exact count
-  - `offset`, `limit`, `sort` and `filter` (Base §4 structured read)
+  - `offset`, `limit`, `sort` and `filter` (the structured read of [§10.3](10-components-and-apis.md#103-structured-read))
   - the row number taken from `__src_row`
 
   This is a new endpoint in the internal Wrangler API (for example `/sources/{id}/browse`). The source tab then pages through millions of rows on the server instead of loading 1,000–100,000 rows into the browser, and `WranglerDataset.MAX_PREVIEW_CELLS` applies per page.
@@ -142,7 +142,7 @@ flowchart TD
 
 - **Small lookups** stay in memory. The change is only that the data no longer comes from a slow or memory-hungry reader.
 - **Large lookups** use `storeLookup`, a `LookupTable` over the index. It probes the index in batches of keys per block of master records, and keeps hits in an LRU cache (the `DBLookupTable.maxCached` idea). Memory is bounded and round-trips are amortised.
-- **SQL join pushdown** follows once the SQL compiler is proven (Base §5–[§6](06-namespaces.md#6-namespaces)). It applies only when the master source is store-backed in the same database.
+- **SQL join pushdown** follows once the SQL compiler is proven ([§10.2](10-components-and-apis.md#102-sql-scope-d42)). It applies only when the master source is store-backed in the same database.
 
 **D13.** Lookup indexes, with keys computed in the engine, plus the size threshold. A parity suite gates each path: the same recipe runs through today's `EXT_HASH_JOIN` path and the new path, and the outputs must be identical. The suite covers duplicate keys, null keys, case variants, numeric keys converted to strings, and an empty lookup.
 
@@ -178,4 +178,4 @@ A store dataset becomes a Wrangler target (`WStoreTarget` → StoreWriter), like
 
 ---
 
-← [8. Replicas (shadow datasets)](08-replicas.md) · [Index](README.md) · [10. Components and APIs: delta to Base §4–§8](10-components-and-apis.md) →
+← [8. Replicas (shadow datasets)](08-replicas.md) · [Index](README.md) · [10. Components and APIs](10-components-and-apis.md) →

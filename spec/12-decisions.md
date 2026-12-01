@@ -48,6 +48,10 @@
 | D43 | Descriptions | Namespaces and datasets have an optional `description`. The store writes a default only for longer-lived objects it knows something about (job-created shared and `RETAINED` datasets, scratch namespaces, replicas, staged files), marked `AUTO` and never overwriting a user's text. | proposed |
 | D44 | Database replicas | A replica kind `DATABASE`: a database connection plus a table or query, with a generated refresh graph and an optional delta by change column. Read by name with `StoreReader` or `StoreQuery`; no silent substitution of `DBInputTable`. | proposed |
 | D45 | Replica groups (Q29) | One run of a replica subgraph can feed several replicas, each on its own ports. The members share schedule, state and snapshot number, are swapped in one transaction and are pinned together. Supporting this is agreed; the design is proposed. | proposed |
+| D46 | Self-contained specification | This spec no longer cites the earlier *Dataset Store* document it built on. What was taken from it by reference is defined here: the structured read ([§10.3](10-components-and-apis.md#103-structured-read)), writing and its modes ([§10.4](10-components-and-apis.md#104-writing)), the form and combination of row policies ([§5.6](05-architecture.md#56-security)) and the acceptance statements of P0 and P1 ([§11.1](11-phasing.md#111-acceptance-statements)). | proposed |
+| D47 | Row audit columns | Option `rowAudit` per dataset: `__ds_created_at/by`, `__ds_updated_at/by`, `__ds_run_id`, filled by the store. System columns are outside the logical schema and returned only when named. Off by default; not for run datasets or replicas. | proposed |
+| D48 | Retention of rows | A shared or scratch dataset can delete rows older than a period by a date field (`deleteAfter`), run by the maintenance task. Archiving to a history table is left to P5. | proposed |
+| D49 | Indexes and schema changes | Declared indexes beside the key. `ALTER` adds and widens fields freely, renames and removes with `force`, and refuses other type changes. | proposed |
 
 ---
 

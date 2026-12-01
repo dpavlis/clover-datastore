@@ -11,7 +11,7 @@
 
 **Non-goals (this iteration)**
 
-- Federated queries across different physical databases (Base §1).
+- Federated queries across different physical databases. A statement is compiled for, and runs in, one store database.
 - Change data capture (CDC) from sources. A delta refresh contains whatever the connector's replica subgraph reads from the source (D40). The replica change feed (D29) is built from those deltas, not from source logs.
 - SCD2 history and "as of T" reads for incremental replicas (Q12).
 - Human data stewardship workflows: approval, per-cell audit, staged edits. Those remain the Data Manager's job.
