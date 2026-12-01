@@ -25,7 +25,7 @@
 | Connectors | `S/library/LibraryManager.java`, `S/library/DataConnectors.java`, `cloveretl.engine/src/org/jetel/library/LibraryUtils.java` |
 | Data Catalog | `S/datacatalog/DataCatalog.java` |
 | Engine JDBC dialects | `E/database/sql/JdbcSpecific.java`, `cloveretl.jdbc/src/org/jetel/connection/jdbc/specific/impl/` |
-| Calcite and JSqlParser | `cloveretl.server/build.gradle`, `version.properties` (`calciteVersion=1.41.0`, `jsqlparserVersion=5.3`), `S/mcp/tool/utils/PerformanceLogsManager.java` |
+| Calcite and JSqlParser | `cloveretl.server/build.gradle`, `version.properties` (`calciteVersion=1.42.0`, `jsqlparserVersion=5.3`), `S/mcp/tool/utils/PerformanceLogsManager.java` |
 | Licensing and permissions | `S/security/LicenseModules.java`, `S/license/LicenseBean.java` (`LicenseMaxUserCounts`), `S/facade/api/misc/Operation.java` |
 | Root run id on each start path | `S/graph/runtime/ServerAuthorityProxy.java` (`prepareExecutionCommand`, `prepareWranglerExecutionCommand`), `S/job/cluster/MasterStartingStrategy.java`, `S/job/wrangler/WranglerJobStartingStrategy.java`, `S/graph/RunRecordHelper.java`, `S/graph/ExecutionHelper.java` (`ROOT_RUN_ID` parameter) |
 | Final run states | `E/graph/Result.java` (`isStop()`) |
@@ -40,4 +40,4 @@
 
 ---
 
-← [13. Open questions](13-questions.md) · [Index](README.md)
+← [14. Implementation plan for coding agents](14-implementation-plan.md) · [Index](README.md)

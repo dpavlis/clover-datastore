@@ -11,7 +11,7 @@ A **replica** is a store dataset whose content is owned by a **source binding**,
 | `JOB` | Any graph or subgraph with one output port, plus parameters | A custom REST extraction | Same as `CONNECTOR`, with the capability given in the instance |
 | `DATABASE` | A CloverDX database connection plus a table name or a SQL query (D44) | A slow or distant ERP database, copied next to where the data is processed | [§8.11](#811-database-replicas-d44) |
 | `FILE` | URL plus parser settings and metadata. Freshness is a file **fingerprint**, not a clock. | Excel lookup table | [§9.6](09-wrangler.md#96-staged-file-datasets-excel-and-csv-lookups) (*staged datasets*) |
-| `QUERY` | Dataset SQL over other store datasets (materialised view) | Dashboard aggregates | Later phase (Base §11) |
+| `QUERY` | Dataset SQL over other store datasets (materialised view) | Dashboard aggregates | P5 (materialised queries, [§11](11-phasing.md#11-phasing)) |
 
 ## 8.2 Two layers: connector capability and replica instance
 
@@ -175,7 +175,7 @@ A failed run or a failed validation leaves the previous snapshot current, keeps 
 - **`fullReconcile` is required.** An instance whose capability has a `delta` block must have a `fullReconcile` schedule; creating one without it is refused. A periodic FULL refresh is the only repair for what a delta misses.
 - **`maxGap`** forces a FULL refresh when the last success is too long ago for the source to still report its deletes.
 
-The author's guide for replica subgraphs lists the cases a delta commonly misses, and the reference Salesforce replica subgraph handles the first:
+The author's guide for replica subgraphs lists the cases a delta commonly misses, and the reference replica subgraph, built for Xero ([§8.12](#812-check-against-a-second-source-xero)), handles the first:
 
 - **Late commits.** A row whose transaction commits after a refresh has read past its timestamp is never seen by a strict "modified after the cursor" query. Re-read an overlap (the reference subgraph goes back 15 minutes from its stored cursor); the merge by key makes the overlap harmless.
 - **Rows that leave the filter.** With a parameter that filters rows (`WHERE`), a row changed so that it no longer matches is not returned again, and stays in the replica until the next reconcile.
@@ -191,7 +191,7 @@ The author's guide for replica subgraphs lists the cases a delta commonly misses
 
 Batches cost almost nothing to keep, because the staged delta table already exists. Keeping them from P3 means the P5 feature needs no migration.
 
-**Deletes.** How deletes are found is the replica subgraph's business. The Salesforce components give the reference connector what it needs: `SalesforceReader` and `SalesforceBulkReader` have `readMode=includeDeleted`, which switches to `queryAll` and returns deleted records with `IsDeleted = true`. The replica subgraph routes those to its deletes port.
+**Deletes.** How deletes are found is the replica subgraph's business. For Salesforce the existing components give a connector what it needs: `SalesforceReader` and `SalesforceBulkReader` have `readMode=includeDeleted`, which switches to `queryAll` and returns deleted records with `IsDeleted = true`. The replica subgraph routes those to its deletes port.
 
 - **Gap limit.** Salesforce returns deleted records only for a limited time (the recycle bin retention; the exact period needs checking). The capability's `maxGap` captures that limit: if the last successful refresh is older than `maxGap`, the manager asks for `FULL`.
 - **Hard deletes.** Records removed from the recycle bin are never returned. `fullReconcile` runs a periodic FULL refresh to catch them.
@@ -350,7 +350,7 @@ Filters select the replicas that need attention: failing, stale or expired, requ
 
 **Detail of one replica.** The refresh history (time, kind, rows added, changed and deleted, duration, validation result, run link), the retained snapshots with their sizes and pins, the consumers, and the capability's `info` text, which tells the admin how this connector detects changes.
 
-The same data and actions are in REST ([§10](10-components-and-apis.md#10-components-and-apis-delta-to-base-48)): `GET /replicas` returns the overview rows, and `POST /replicas/{id}/refresh`, `/purge`, `/pause` and `/resume` are the actions. The page uses only that API.
+The same data and actions are in REST ([§10](10-components-and-apis.md#10-components-and-apis)): `GET /replicas` returns the overview rows, and `POST /replicas/{id}/refresh`, `/purge`, `/pause` and `/resume` are the actions. The page uses only that API.
 
 ## 8.11 Database replicas (D44)
 
@@ -414,6 +414,14 @@ The replica design was worked out on Salesforce. This section checks it against 
 4. **Reports are FULL only, and multiply.** Endpoints such as a profit and loss report take a date range and return a computed result with no change timestamp. Each parameter combination is its own FULL replica. That is correct but can produce many small replicas, so the licence limit `maxDataStoreReplicas` (D25) and `dropIfUnusedFor` matter more for such a library than for Salesforce.
 
 **Conclusion.** The concept holds: the two-layer split, the paired subgraph with opaque state, the freshness contract and the required reconcile all fit Xero without change, and D40's move of change detection into the subgraph is what makes it fit. The check found one gap in the delta contract (`groupKey`, now added), one missing limit (per library), and one extension, replica groups, which the product owner decided to support (D45).
+
+**Reference library and testing (decided 1 December 2026).** The reference library of P3 is built for Xero, not for Salesforce, because no Salesforce organisation is available for testing. It offers:
+
+- *Contacts*: one replica, with a delta by `If-Modified-Since` and an overlap
+- *Invoices* and *Invoice lines*: a replica group fed by one subgraph (D45), the lines with `delta.groupKey = InvoiceID`
+- one report as a FULL-only replica
+
+Two parts of the design have no counterpart in Xero and are tested with the test connector of P3 only: the deletes port and `maxGap`. The Salesforce passages of this chapter stay as worked examples of the design; nothing in the phases depends on a Salesforce connection. Tests against Xero use a demo company and are kept few, because every call counts against the API's daily quota.
 
 ## 8.13 Replica groups (D45)
 

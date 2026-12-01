@@ -184,7 +184,7 @@ Type mapping is owned by the managed storage foundation, not by the engine `Jdbc
 - **Writing and reading** go through the storage foundation and always state UTC explicitly: `setTimestamp`/`getTimestamp` with a UTC `Calendar`, or `LocalDateTime` in UTC. The JVM's default time zone never takes part.
 - **Why not copy the Data Manager.** The Data Manager writes `new Timestamp(epochMillis)` with no calendar (`SchemaHandler.toTimestamp`). With standard JDBC behaviour, its stored wall time therefore depends on the JVM's time zone, and could shift if that changes or if cluster nodes differ. The store does not inherit that.
 - **The field's `timeZone` is kept** in the logical schema, so metadata served to graphs and Wrangler formats as it did at the source.
-- **Dataset SQL** (Base §5) reads date literals and comparisons as UTC. The query documentation says so, with an example of filtering by a local calendar day.
+- **Dataset SQL** ([§10.2](10-components-and-apis.md#102-sql-scope-d42)) reads date literals and comparisons as UTC. The query documentation says so, with an example of filtering by a local calendar day.
 - **DM foreign datasets** ([§4.3.1](04-placement.md#43-integration-points-with-the-data-manager)) are the one place the two conventions meet. Their scan mapping converts the DM's JVM-zone wall time to UTC, so a join between store and DM dates compares instants.
 
 ## 5.6 Security
@@ -218,14 +218,24 @@ data_store_all
 | `MANAGE` | Create, drop, alter, publish into |
 | `ADMIN` | Grants and policies |
 
-**Row policy.** As in Base §7. A policy is a predicate over logical fields and principal attributes:
+**Row policy.** A policy limits which rows of one dataset a caller can read. It is a filter in the text form of the structured read ([§10.3](10-components-and-apis.md#103-structured-read)), over the dataset's logical fields, which may also name principal attributes in place of a literal:
 
 - `user.name`
-- `user.groups`
-- user properties
-- for a run, its sandbox and job file
+- `user.groups` (with `IN`)
+- user properties (`user.property.<name>`)
+- for a run, its sandbox and job file (`run.sandbox`, `run.jobFile`)
 
-The policy is compiled below every scan.
+Example: `region IN user.groups OR owner = user.name`.
+
+Rules (D46, proposed):
+
+- A policy belongs to one dataset and is set by a holder of `ADMIN` on it. It may be limited to named users or groups; without that it applies to everyone.
+- A caller's effective filter is the `OR` of the policies that apply to them. If the dataset has policies and none applies to the caller, the caller reads no rows.
+- Nobody is exempt by role. A `data_store_admin` who needs every row is given a policy that says so (`true`).
+- A dataset without a policy is readable in full by anyone with `READ`.
+- Policies filter reads. A write is governed by `WRITE` alone. An upsert or delete by key does not tell the caller whether a row they cannot read exists.
+
+The policy is compiled below every scan: in a structured read it is added to the filter with `AND`, and in dataset SQL it is placed under the scan of its dataset ([§10.2](10-components-and-apis.md#102-sql-scope-d42)).
 
 **Run namespaces bypass object ACL, not row policy.** Inside its own run namespace a job tree is `ADMIN`. Data read *from* shared namespaces keeps its row policy even after being copied into the run namespace, because the policy was applied when it was read. Publishing *out* requires `MANAGE` on the target namespace.
 

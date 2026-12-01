@@ -1,7 +1,7 @@
 # 6. Namespaces
 
 
-The Base spec leaves name scoping open (Base §11, "Catalog and lifecycle"). This spec makes the **namespace** the unit of isolation, ACL and lifecycle.
+Every dataset name is scoped by a namespace. The **namespace** is the unit of isolation, ACL and lifecycle.
 
 | Kind | Name | Created by | Lifetime | Visibility |
 |---|---|---|---|---|
@@ -48,6 +48,7 @@ erDiagram
   DATASET ||--o{ PHYSICAL_TABLE : "points to (current + staged)"
   DATASET ||--o{ ROW_POLICY : "filtered by"
   DATASET ||--o| REPLICA_DEF : "may be"
+  DATASET ||--o{ DATASET_INDEX : "indexed by (D49)"
   PHYSICAL_TABLE ||--o{ LEASE : "in use by (D32)"
   NAMESPACE ||--o{ TREE_PIN : "pins for its tree (D32)"
   REPLICA_GROUP ||--|{ REPLICA_DEF : "refreshes together (D45)"
@@ -92,9 +93,18 @@ erDiagram
     string description "optional (D43)"
     string description_source "USER or AUTO"
     string lifetime "PERSISTENT TEMPORARY RETAINED"
+    string key_fields "optional"
+    boolean row_audit "D47"
+    string retention_field "optional, D48"
+    string retention_delete_after "optional, D48"
     int current_schema_version
     long current_table_id
     long row_count_estimate
+  }
+  DATASET_INDEX {
+    long dataset_id
+    string fields "in order"
+    boolean is_unique
   }
   PHYSICAL_TABLE {
     long id
