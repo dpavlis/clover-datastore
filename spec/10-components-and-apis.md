@@ -99,7 +99,7 @@ datastore.rest.defaultRateLimit=
 
 - A **portable set** behaves the same on all three: the functions Calcite translates for each dialect. It is listed in the documentation, and a statement that uses only these runs unchanged on any store database.
 - **Functions of the store's own database** are also accepted, provided they are on an allow-list of side-effect-free functions for that dialect. The validator marks such a statement *not portable*, and Designer shows the mark. This gives developers what the database offers without tying every deployment to the smallest common set.
-- Whether the allow-list approach, or the portable set alone, is the right rule is open (Q28).
+- The allow-list is the agreed rule (Q28, decided 1 December 2026). The list for each dialect ships with the product and is extended by release, not by configuration: a function is added only after it is checked to have no side effects and no access outside the statement's datasets.
 
 **Not supported in the first release:** `UPDATE`, `DELETE` and `MERGE` statements, and DDL such as `CREATE TABLE … AS SELECT`. Rows are changed through `StoreWriter` (upsert, replace) and datasets are created through `StoreOperation`. Whether these statements should follow is Q27.
 
