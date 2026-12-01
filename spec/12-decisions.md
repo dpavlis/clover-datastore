@@ -46,6 +46,7 @@
 | D41 | Replica management (issue #2) | A Replicas page in the Server Console: every configured replica with last update, time until obsolete, rows and size; actions refresh, purge, pause, roll back, edit, delete. The same through REST. | proposed |
 | D42 | SQL scope (issue #3) | Full SQL over store datasets in `StoreQuery`, REST and MCP: joins, grouping, sub-selects, set operations, window functions, and `INSERT INTO … SELECT`. Compiled by the core, so ACL, row policy and pins always apply. | proposed |
 | D43 | Descriptions | Namespaces and datasets have an optional `description`. The store writes a default only for longer-lived objects it knows something about (job-created shared and `RETAINED` datasets, scratch namespaces, replicas, staged files), marked `AUTO` and never overwriting a user's text. | proposed |
+| D44 | Database replicas | A replica kind `DATABASE`: a database connection plus a table or query, with a generated refresh graph and an optional delta by change column. Read by name with `StoreReader` or `StoreQuery`; no silent substitution of `DBInputTable`. | proposed |
 
 ---
 

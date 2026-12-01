@@ -101,7 +101,7 @@ erDiagram
     string state "STAGED ACTIVE RETIRED DROPPED"
   }
   REPLICA_DEF {
-    string source_kind "CONNECTOR JOB FILE"
+    string source_kind "CONNECTOR JOB DATABASE FILE"
     string source_ref
     string param_hash
     string refresh_job "replica subgraph, optional (D40)"

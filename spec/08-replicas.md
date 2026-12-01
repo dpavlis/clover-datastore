@@ -9,6 +9,7 @@ A **replica** is a store dataset whose content is owned by a **source binding**,
 |---|---|---|---|
 | `CONNECTOR` | Library code, connector path and parameter values (the Wrangler connector: a `.sgrf` with no input and one output) | Salesforce Account object | [§8.2](#82-two-layers-connector-capability-and-replica-instance)–[§8.9](#89-replica-state) |
 | `JOB` | Any graph or subgraph with one output port, plus parameters | A custom REST extraction | Same as `CONNECTOR`, with the capability given in the instance |
+| `DATABASE` | A CloverDX database connection plus a table name or a SQL query (D44) | A slow or distant ERP database, copied next to where the data is processed | [§8.11](#811-database-replicas-d44) |
 | `FILE` | URL plus parser settings and metadata. Freshness is a file **fingerprint**, not a clock. | Excel lookup table | [§9.6](09-wrangler.md#96-staged-file-datasets-excel-and-csv-lookups) (*staged datasets*) |
 | `QUERY` | Dataset SQL over other store datasets (materialised view) | Dashboard aggregates | Later phase (Base §11) |
 
@@ -70,7 +71,7 @@ substitution: OPT_IN                  # OPT_IN | ALL_MATCHING: which Wrangler so
 
 The two layers combine as follows:
 
-- **A `JOB` source has no `library.json`.** Its instance carries the capability fields itself.
+- **A `JOB` source has no `library.json`.** Its instance carries the capability fields itself. A `DATABASE` source has neither a capability nor a subgraph ([§8.11](#811-database-replicas-d44)).
 - **Instances are created in the admin UI or through the REST or MCP API**, by holders of `data_store_admin`. Each instance inherits the capability defaults.
 - **Wrangler users request, admins approve (D16).** Any Wrangler user who may execute a replicable connector can choose "Keep a replica of this source". That creates an instance in state `REQUESTED`, with the source's parameters and the capability defaults, and notifies data store admins. An admin approves it, possibly adjusting the schedule, window, retention or readers, which moves it to `EMPTY` and schedules the first load. An admin can also reject it with a reason. Until approval, Wrangler keeps reading the source live and shows "replica requested". Requests are deduplicated by replica identity: a second request for the same connector and parameters joins the first.
 - **A library upgrade re-validates the instances of its connectors.** `LibraryManager` already notifies Wrangler of library changes. The replica manager listens on the same hook.
@@ -343,6 +344,41 @@ Filters select the replicas that need attention: failing, stale or expired, requ
 **Detail of one replica.** The refresh history (time, kind, rows added, changed and deleted, duration, validation result, run link), the retained snapshots with their sizes and pins, the consumers, and the capability's `info` text, which tells the admin how this connector detects changes.
 
 The same data and actions are in REST ([§10](10-components-and-apis.md#10-components-and-apis-delta-to-base-48)): `GET /replicas` returns the overview rows, and `POST /replicas/{id}/refresh`, `/purge`, `/pause` and `/resume` are the actions. The page uses only that API.
+
+## 8.11 Database replicas (D44)
+
+A common case has nothing to do with Wrangler connectors: a database that is slow to read, far away, or not to be loaded during the day, whose tables several jobs need. Today each job reads it again, or a team builds its own staging tables. Of the kinds in [§8.1](#81-concept), only `JOB` could cover this, and it would make somebody write and maintain a graph that only says "copy this table".
+
+**D44 (proposed). `DATABASE` is a replica kind of its own.** The admin names a connection and a table or query. The store generates the refresh graph.
+
+```yaml
+replica: erp.orders
+source: { kind: DATABASE, connection: "sandbox://ERP/conn/erp.cfg",
+          table: "SALES.ORDERS" }            # or  query: "SELECT … FROM …"
+refresh:
+  delta: { key: [ORDER_ID], changeColumn: LAST_UPDATED, overlap: PT10M }   # optional
+  schedule: "0 0 1 * * ?"
+  fullReconcile: "0 0 2 * * SUN"             # required with delta (D36)
+  principal: svc_erp
+freshness: { target: PT24H, hardExpiry: P3D }
+```
+
+| Aspect | Rule |
+|---|---|
+| Connection | A database connection as graphs use it: a `.cfg` file in a sandbox, or a JNDI name. Its credentials stay where they are. The store keeps only the reference. |
+| Refresh graph | Generated: `DBInputTable → StoreWriter`, run as an ordinary job on a worker, as for the other kinds ([§8.4](#84-refresh)). The rows travel source → worker → store database. |
+| Schema | Taken from the query's result set metadata and mapped to store types ([§5.5](05-architecture.md#55-type-model)). A column whose type has no mapping fails the creation with its name. A changed result set marks the replica `INCOMPATIBLE`, as a changed connector does. |
+| FULL | Reads the whole table or query |
+| DELTA | Optional, and declared here because the store writes the query itself: with `delta.changeColumn`, the refresh reads rows whose change column is at or after the stored value minus `overlap`, and merges them by `delta.key`. This finds inserts and updates only. |
+| Deletes | Not detected by a delta. `fullReconcile` removes them. A source that needs more (a change table, soft-delete flags) is replicated as kind `JOB` with a replica subgraph (D40). |
+| Identity | Connection reference + table or normalised query text. Changing the connection file's URL or user marks the replica `INCOMPATIBLE`, as a library configuration change does (D38). |
+| Access | No default readers. The admin grants `READ` explicitly, because the store cannot tell who may read the source table. |
+
+**How jobs use it.** A graph reads the replica by name with `StoreReader`, or joins it in `StoreQuery` SQL with other store datasets, which is where a local copy pays most: the join runs in the store database, not row by row across the network. The freshness contract ([§8.6](#86-consumer-contract-and-snapshot-pinning)) applies as for any replica.
+
+- **There is no silent substitution.** A `DBInputTable` in an existing graph keeps reading the source. The store does not rewrite graph SQL to point at a replica. A developer switches a graph deliberately.
+- **Writes still go to the source.** A replica is read-only. A graph that updates the ERP writes to it as before, and the replica shows the change after its next refresh.
+- Wrangler does not offer database tables as sources today, so the Wrangler hook ([§9](09-wrangler.md#9-wrangler-integration)) is not involved.
 
 ---
 
