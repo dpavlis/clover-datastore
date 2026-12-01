@@ -130,7 +130,7 @@ The replica manager generates a **wrapper graph**: `SUBGRAPH(replica subgraph, p
 
 - execution history, logs, worker placement and the job queue all apply
 - its run id is recorded as `refreshRunId`
-- the replica subgraph does not write to the store itself. It only emits records, so every refresh passes the same validation and swap (whether it may write directly is Q26, suggested: no).
+- the replica subgraph does not write to the store itself. It only emits records, so every refresh passes the same validation and swap (Q26, decided 1 December 2026: it may not). An author who needs full freedom writes an ordinary job that loads a shared dataset; that is a dataset with a schedule, not a replica.
 
 **A connector without a replica subgraph** can still be replicated. The wrapper then runs the connector itself and treats its output as `FULL`. This costs the author nothing and suits sources small enough to reload each time.
 
@@ -167,7 +167,7 @@ A failed run or a failed validation leaves the previous snapshot current, keeps 
 | Cost per refresh | One copy of the table inside the database, plus the merge. No extra source calls. | The merge only |
 | Storage | One extra table per retained snapshot | None extra |
 
-`IN_PLACE` is for objects so large that a nightly copy is not acceptable. The threshold at which an admin should choose it is to be measured in P3 (Q21).
+`IN_PLACE` is for objects so large that a copy per refresh is not acceptable. There is no fixed size threshold (Q21, decided 1 December 2026). `COPY_AND_SWAP` is the default at every size. The Replicas page shows the measured copy time of each refresh and recommends `IN_PLACE` when the copy takes more than a quarter of the refresh interval, or when the extra table does not fit the storage quota. P3 measures the copy on the three databases to confirm that this rule is usable.
 
 **D36 (proposed). What the store guarantees for delta replicas, and what the author must.** The store cannot check that a replica subgraph finds every change. It does three things that do not depend on how the subgraph works:
 
