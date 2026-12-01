@@ -9,6 +9,7 @@ A **replica** is a store dataset whose content is owned by a **source binding**,
 |---|---|---|---|
 | `CONNECTOR` | Library code, connector path and parameter values (the Wrangler connector: a `.sgrf` with no input and one output) | Salesforce Account object | [§8.2](#82-two-layers-connector-capability-and-replica-instance)–[§8.9](#89-replica-state) |
 | `JOB` | Any graph or subgraph with one output port, plus parameters | A custom REST extraction | Same as `CONNECTOR`, with the capability given in the instance |
+| `DATABASE` | A CloverDX database connection plus a table name or a SQL query (D44) | A slow or distant ERP database, copied next to where the data is processed | [§8.11](#811-database-replicas-d44) |
 | `FILE` | URL plus parser settings and metadata. Freshness is a file **fingerprint**, not a clock. | Excel lookup table | [§9.6](09-wrangler.md#96-staged-file-datasets-excel-and-csv-lookups) (*staged datasets*) |
 | `QUERY` | Dataset SQL over other store datasets (materialised view) | Dashboard aggregates | Later phase (Base §11) |
 
@@ -43,9 +44,10 @@ Only the connector's author knows how to find what changed at the source, how de
 |---|---|---|
 | `refreshJob` | The paired **replica subgraph** that produces the replica's content ([§8.4](#84-refresh), D40) | No. Without it the connector itself is run and its whole output is loaded. |
 | `delta.key` | The fields that identify a row. The store needs them to merge a delta. | Only if the replica subgraph can return a delta |
+| `delta.groupKey` | For child rows delivered with their parent: the parent's key field. The store replaces all stored rows of each parent that occurs in the delta ([§8.12](#812-check-against-a-second-source-xero)). | No |
 | `delta.maxGap` | The longest time between two refreshes for which a delta is still trustworthy | No |
 | `parameters` | Which parameters are part of the replica's identity ([§8.3](#83-identity-and-parameters)) | No. Undeclared parameters count as identity. |
-| `defaults` | Starting values for a new instance | No |
+| `defaults` | Starting values for a new instance. May include `maxConcurrentRefreshes` for all replicas of this library, to protect a source with a small API quota. | No |
 | `info` | Free text for administrators, shown in the Server Console: how changes and deletes are detected. The store does not act on it. | No |
 
 **Instance**: a row in the store catalog. It names the connector and the concrete parameter values, and holds the operational policy:
@@ -70,7 +72,7 @@ substitution: OPT_IN                  # OPT_IN | ALL_MATCHING: which Wrangler so
 
 The two layers combine as follows:
 
-- **A `JOB` source has no `library.json`.** Its instance carries the capability fields itself.
+- **A `JOB` source has no `library.json`.** Its instance carries the capability fields itself. A `DATABASE` source has neither a capability nor a subgraph ([§8.11](#811-database-replicas-d44)).
 - **Instances are created in the admin UI or through the REST or MCP API**, by holders of `data_store_admin`. Each instance inherits the capability defaults.
 - **Wrangler users request, admins approve (D16).** Any Wrangler user who may execute a replicable connector can choose "Keep a replica of this source". That creates an instance in state `REQUESTED`, with the source's parameters and the capability defaults, and notifies data store admins. An admin approves it, possibly adjusting the schedule, window, retention or readers, which moves it to `EMPTY` and schedules the first load. An admin can also reject it with a reason. Until approval, Wrangler keeps reading the source live and shows "replica requested". Requests are deduplicated by replica identity: a second request for the same connector and parameters joins the first.
 - **A library upgrade re-validates the instances of its connectors.** `LibraryManager` already notifies Wrangler of library changes. The replica manager listens on the same hook.
@@ -79,9 +81,15 @@ The two layers combine as follows:
 
 ## 8.3 Identity and parameters
 
-**D38 (proposed).** Replica identity is: library instance + connector path + the normalised **identity** parameters, sorted by name.
+**D38 (proposed, revised 1 December 2026).** Replica identity is: library reference + connector path + the normalised **identity** parameters, sorted by name.
 
-- **The library instance is named without its version.** An installed library's sandbox code is `name[_version][~libraryId]`, for example `DataCatalogCoverageLib_0.6`, and that code is what a `.wsrc` stores in `libraryCode`. The identity uses the name and the library id and leaves the version out. Otherwise every upgrade would orphan all replicas of the library. How Wrangler sources are re-pointed after an upgrade is still to be confirmed (Q23).
+- **The library reference includes the version, as the consumer names it.** An installed library's sandbox code is `name[_version][~libraryId]`, for example `DataCatalogCoverageLib_0.6`, and that code is what a `.wsrc` stores in `libraryCode`. The identity is the library name, the library id and the version *as referenced*. From CloverDX 7.7 the version may be the special value **`latest`**, which stands for the highest installed version.
+  - A replica defined on `latest` serves the sources that reference `latest`, and an upgrade does not orphan it. This is the recommended form, and the default when a replica is created.
+  - A replica defined on a fixed version serves only sources that reference that version. Two versions of a library can be installed side by side with different connector logic, so they must not share a replica. (The first draft of D38 left the version out, which would have let them.)
+  - A source on a fixed version and a replica on `latest` do not match, even while `latest` resolves to that version. The match must not change by itself on the next upgrade.
+- **When `latest` moves to a new version**, the replica's next refresh runs the new version's connector or replica subgraph, and is a FULL refresh with an empty `REPLICA_STATE`: the new subgraph may detect changes differently, and the old state means nothing to it. The current snapshot stays served meanwhile, unless the output metadata changed (below).
+- **Moving a fixed-version replica to another version** is an edit of the instance in the Replicas page ([§8.10](#810-management-in-the-server-console-d41)). It keeps the data and triggers the same FULL refresh. This closes Q23: sources follow `latest` by themselves, and fixed versions are moved deliberately.
+- *To verify against 7.7:* how a `.wsrc` stores a reference to `latest`.
 - **A change to the library's configuration forces a rebuild.** A connector's endpoint and credentials come from the library's `library.prm` and its OAuth2 connection, and an admin can change both in place. Pointing the same library at another Salesforce org changes every row without changing the identity. So when `LibraryManager` reports a configuration change (the notification that already clears Wrangler preview caches), each replica of that library is marked `INCOMPATIBLE`: it is not served, and its next refresh is a FULL rebuild. Two installations of one library, such as production and sandbox, have different library ids and so different replicas.
 - **Normalisation** is: trim surrounding whitespace; for a parameter of a list type (`fields`, `sortKey`), split, trim and, for `projection` parameters, sort the items. Values are otherwise compared exactly, including case.
 - **Secure parameters** enter the identity as a salted hash of the decrypted value. The catalog stores them encrypted with the server's secure-parameter key, and the admin UI, REST and MCP never return them.
@@ -89,7 +97,7 @@ The two layers combine as follows:
 - **`projection` parameters are matched by containment, not equality.** A `projection` parameter is a list of output fields (`FIELDS` in the example). A replica serves a source whose identity parameters are equal and whose projection list is a **subset** of the replica's. The reader then selects only the requested columns, in the requested order. The author declares a parameter as `projection` only if each item is an output field name and leaving an item out changes nothing but that column. When several replicas could serve a source, the one with the fewest fields is used. This is not the parameter-to-predicate pushdown deferred below: no row filter is derived.
 - `NUM_OF_PREVIEW_RECORDS` is never part of the identity. `LibraryManager` already excludes it from connector parameters.
 - **Values must be concrete.** Wrangler applies runtime parameter values to the source before conversion (`WranglerManager.loadWModelAttributes`, called from `translateJobForExecution`). A value can still contain a `${…}` reference that is resolved only when the generated graph runs. The resolver expands such references against the sandbox's parameters before hashing, the same values the generated graph would see. If a reference cannot be resolved at that point (for example it depends on a value known only at graph runtime), the source does not match any replica: it is read live and the run logs a warning naming the parameter (D15). *To verify in P3:* the generated graph links no parameter file today (`MGraph.addParameterFile` has no callers), so which values a `${…}` reference in a connector parameter actually resolves to must be confirmed before the resolver is built.
-- **The library version is not part of the identity.** On every use, the connector's current output metadata is compared with the replica's `connectorSchemaHash`. A mismatch marks the replica `INCOMPATIBLE`. It is not served, and the next refresh is a FULL rebuild.
+- **The output metadata is checked on every use.** The connector's current output metadata is compared with the replica's `connectorSchemaHash`. A mismatch marks the replica `INCOMPATIBLE`. It is not served, and the next refresh is a FULL rebuild. Each snapshot also records the version that `latest` resolved to (`libraryVersion`, [§8.5](#85-freshness-metadata)).
 - **Pushdown parameters, which answer a narrower request from a broader replica, are deferred** (former Q8). They need a parameter-to-predicate mapping that only the connector author can define, and identity-only matching is correct, if wasteful.
 - **Connectors that use the caller's own credentials are not replicable** in the first release (former Q13, see [§8.8](#88-security)).
 
@@ -110,7 +118,7 @@ The two layers combine as follows:
 
 | Element | Direction | Meaning |
 |---|---|---|
-| `REPLICA_MODE` | in | `FULL` or `DELTA`: what the store asks for. `FULL` on the first load, on `fullReconcile`, after `maxGap`, after a schema or configuration change, and on an admin's "rebuild". Otherwise `DELTA`, if the capability has a `delta` block. |
+| `REPLICA_MODE` | in | `FULL` or `DELTA`: what the store asks for. `FULL` on the first load, on `fullReconcile`, after `maxGap`, after a schema, configuration or library version change, and on an admin's "rebuild". Otherwise `DELTA`, if the capability has a `delta` block. |
 | `REPLICA_STATE` | in | The opaque state string this subgraph returned from its last successful refresh. Empty on the first load. The store never interprets it: a timestamp, a token or a small JSON document are all fine. |
 | `REPLICA_LAST_REFRESH` | in | Start time of the last successful refresh, in UTC |
 | Port 0 | out | For `FULL`: every row. For `DELTA`: new and changed rows. |
@@ -145,7 +153,7 @@ A failed run or a failed validation leaves the previous snapshot current, keeps 
    - `COPY_AND_SWAP` (default): copy the current table inside the database (`CREATE TABLE … AS SELECT`, with its indexes), `MERGE` the delta into the copy and delete the listed keys, then swap the pointer as a FULL refresh does. The previous table becomes a `RETIRED` snapshot.
    - `IN_PLACE`: the same merge and delete on the current table, in one transaction.
 
-   In both, new keys get the next `__src_row` values and updated keys keep theirs.
+   In both, new keys get the next `__src_row` values and updated keys keep theirs. With `delta.groupKey`, the merge is preceded by deleting every stored row whose group key occurs in the delta.
 3. Store `replicaState` only when the swap or the merge commits.
 4. Keep the staged delta and deletes tables as **delta batch N** (a numbered snapshot of kind `DELTA`) instead of dropping them, under the snapshot retention rules ([§8.7](#87-retention)). This prepares the change feed (D29). A delta row identical to the stored row is left out of the batch, so the change feed does not report rows that a subgraph re-read only as a safety overlap.
 
@@ -193,7 +201,7 @@ Batches cost almost nothing to keep, because the staged delta table already exis
 | Rule | Mechanism |
 |---|---|
 | Single flight | At most one refresh per replica, enforced by a conditional update of its state. A demand that arrives during a refresh joins it. |
-| Source protection | `window` (allowed hours) and `datastore.replica.maxConcurrentRefreshes` |
+| Source protection | `window` (allowed hours), `datastore.replica.maxConcurrentRefreshes` for the whole store, and `maxConcurrentRefreshes` per library from the capability defaults |
 | On-demand refresh | "Refresh now" in Wrangler, the admin UI, REST or MCP. Allowed to holders of `READ` on the replica, limited by `minOnDemandInterval`. A request inside the interval joins the last refresh, or is refused with the time of the next allowed one. |
 | First load | The replica is `EMPTY` until the first FULL refresh commits. Consumers in `PREFER` mode read live in the meantime ([§9.3](09-wrangler.md#93-behaviour-per-usage)). |
 | Retries | `REFRESH_FAILED` retries with exponential backoff, capped by the next scheduled run |
@@ -234,7 +242,7 @@ Stored per snapshot. Exposed through REST, MCP and the admin UI, in the Wrangler
 | `rows`, `bytes` | Size |
 | `replicaState` | The opaque state the replica subgraph returned (D40). It is passed back on the next refresh and never used to judge freshness. |
 | `batchNo` | Number of the delta batch for a delta refresh (D29) |
-| `connectorSchemaHash`, `libraryVersion` | Detect drift after a library upgrade |
+| `connectorSchemaHash`, `libraryVersion` | Detect drift after a library upgrade. `libraryVersion` is the concrete version that produced the snapshot, also when the replica is defined on `latest` (D38). |
 | `state` | `REQUESTED`, `EMPTY`, `FRESH`, `STALE`, `EXPIRED`, `REFRESHING`, `REFRESH_FAILED`, `INCOMPATIBLE`, `DORMANT` |
 | `lastAccessAt`, `accessCount` | Feeds `dropIfUnusedFor` and usage reporting |
 
@@ -343,6 +351,69 @@ Filters select the replicas that need attention: failing, stale or expired, requ
 **Detail of one replica.** The refresh history (time, kind, rows added, changed and deleted, duration, validation result, run link), the retained snapshots with their sizes and pins, the consumers, and the capability's `info` text, which tells the admin how this connector detects changes.
 
 The same data and actions are in REST ([§10](10-components-and-apis.md#10-components-and-apis-delta-to-base-48)): `GET /replicas` returns the overview rows, and `POST /replicas/{id}/refresh`, `/purge`, `/pause` and `/resume` are the actions. The page uses only that API.
+
+## 8.11 Database replicas (D44)
+
+A common case has nothing to do with Wrangler connectors: a database that is slow to read, far away, or not to be loaded during the day, whose tables several jobs need. Today each job reads it again, or a team builds its own staging tables. Of the kinds in [§8.1](#81-concept), only `JOB` could cover this, and it would make somebody write and maintain a graph that only says "copy this table".
+
+**D44 (proposed). `DATABASE` is a replica kind of its own.** The admin names a connection and a table or query. The store generates the refresh graph.
+
+```yaml
+replica: erp.orders
+source: { kind: DATABASE, connection: "sandbox://ERP/conn/erp.cfg",
+          table: "SALES.ORDERS" }            # or  query: "SELECT … FROM …"
+refresh:
+  delta: { key: [ORDER_ID], changeColumn: LAST_UPDATED, overlap: PT10M }   # optional
+  schedule: "0 0 1 * * ?"
+  fullReconcile: "0 0 2 * * SUN"             # required with delta (D36)
+  principal: svc_erp
+freshness: { target: PT24H, hardExpiry: P3D }
+```
+
+| Aspect | Rule |
+|---|---|
+| Connection | A database connection as graphs use it: a `.cfg` file in a sandbox, or a JNDI name. Its credentials stay where they are. The store keeps only the reference. |
+| Refresh graph | Generated: `DBInputTable → StoreWriter`, run as an ordinary job on a worker, as for the other kinds ([§8.4](#84-refresh)). The rows travel source → worker → store database. |
+| Schema | Taken from the query's result set metadata and mapped to store types ([§5.5](05-architecture.md#55-type-model)). A column whose type has no mapping fails the creation with its name. A changed result set marks the replica `INCOMPATIBLE`, as a changed connector does. |
+| FULL | Reads the whole table or query |
+| DELTA | Optional, and declared here because the store writes the query itself: with `delta.changeColumn`, the refresh reads rows whose change column is at or after the stored value minus `overlap`, and merges them by `delta.key`. This finds inserts and updates only. |
+| Deletes | Not detected by a delta. `fullReconcile` removes them. A source that needs more (a change table, soft-delete flags) is replicated as kind `JOB` with a replica subgraph (D40). |
+| Identity | Connection reference + table or normalised query text. Changing the connection file's URL or user marks the replica `INCOMPATIBLE`, as a library configuration change does (D38). |
+| Access | No default readers. The admin grants `READ` explicitly, because the store cannot tell who may read the source table. |
+
+**How jobs use it.** A graph reads the replica by name with `StoreReader`, or joins it in `StoreQuery` SQL with other store datasets, which is where a local copy pays most: the join runs in the store database, not row by row across the network. The freshness contract ([§8.6](#86-consumer-contract-and-snapshot-pinning)) applies as for any replica.
+
+- **There is no silent substitution.** A `DBInputTable` in an existing graph keeps reading the source. The store does not rewrite graph SQL to point at a replica. A developer switches a graph deliberately.
+- **Writes still go to the source.** A replica is read-only. A graph that updates the ERP writes to it as before, and the replica shows the change after its next refresh.
+- Wrangler does not offer database tables as sources today, so the Wrangler hook ([§9](09-wrangler.md#9-wrangler-integration)) is not involved.
+
+## 8.12 Check against a second source: Xero
+
+The replica design was worked out on Salesforce. This section checks it against the Xero Accounting API, read from its [requests and responses](https://developer.xero.com/documentation/api/accounting/requests-and-responses) and [invoices](https://developer.xero.com/documentation/api/accounting/invoices) pages on 1 December 2026. Rate limits and tenant handling are not on those two pages and are stated from general knowledge of the API; they need checking when the connector is built.
+
+**What holds unchanged**
+
+| Xero behaviour | How the design covers it |
+|---|---|
+| Changed records are requested with the `If-Modified-Since` header, a UTC timestamp accurate to the second | The replica subgraph keeps that timestamp as its `REPLICA_STATE` and re-reads an overlap (D36, D40). The store never needed to know the mechanism, which is the point of D40: the declarative watermark of the former D9 assumed a filter *parameter*, and Xero uses a header. |
+| The documentation says that some changes do not move `UpdatedDateUTC`, for example `DueDate` or `SentToContact` on a partially paid transaction, and contact balances | This is the "changes that do not move the cursor" case of D36. It confirms that `fullReconcile` must be required and not optional. |
+| Nothing is physically deleted. An invoice becomes `Status` `DELETED` or `VOIDED` and is returned as a changed record | Simpler than Salesforce: no deletes port, no `maxGap`. The author decides whether such rows stay in the replica with their status (recommended, since accountants ask for voided documents) or are routed to the deletes port. |
+| Paging is by `page` and `pageSize` (default 100, at most 1000), with a stable default order by `UpdatedDateUTC` and id. A request that would return more than 100,000 invoices is refused. | Internal to the subgraph. A FULL load of a large organisation takes hundreds of calls and many minutes, which the refresh job, its window and its timeout already allow for. |
+| Dates arrive as `/Date(1439434356790)/` | The connector converts them. The store sees CloverDX dates (D26). |
+| One connection reads one organisation | The organisation is an identity parameter, or belongs to the library's configuration. Each organisation is its own replica, and the ACL keeps them apart. |
+| Preview and browsing calls count against the API quota | This is where replicas help most: Wrangler previews and source browsing read the replica (D14) and cost no API calls at all. |
+
+**What the check changes**
+
+1. **Child rows need "replace by parent" (added to D40).** An invoice response carries its `LineItems` as a nested list, and Wrangler needs flat records, so a library offers *Invoices* and *Invoice lines* as two connectors. When an invoice changes, Xero returns the invoice with its current lines. A line that was removed is simply absent; nothing reports its `LineItemID` as deleted. A merge by `delta.key` would leave the removed line in the replica until the next reconcile. The capability therefore gains **`delta.groupKey`**: when it is set (here `InvoiceID`), the store first deletes every stored row whose group key occurs in the delta, then inserts the delta's rows. The subgraph does not have to know what the replica holds. This applies equally to Salesforce child objects read through a parent.
+
+2. **Several replicas from one extraction (open, Q29).** *Invoices* and *Invoice lines* come from the same API calls. As two independent replicas they call the API twice, and they are refreshed at different moments, so a line can refer to an invoice version the other replica does not hold yet. A replica subgraph with several outputs, feeding a group of replicas that are swapped together, would solve both. It is not designed here.
+
+3. **Limits per source, not only per store (added to the operational rules).** An API with a small quota per connection must be protected from the store's own parallelism: two replicas of the same library must not refresh at once just because `datastore.replica.maxConcurrentRefreshes` allows it. The capability's `defaults` may give **`maxConcurrentRefreshes`** for the library, and the instance's `minOnDemandInterval` already limits manual refreshes. A subgraph that is told to slow down (HTTP 429) waits and continues; the refresh fails only when its timeout is reached.
+
+4. **Reports are FULL only, and multiply.** Endpoints such as a profit and loss report take a date range and return a computed result with no change timestamp. Each parameter combination is its own FULL replica. That is correct but can produce many small replicas, so the licence limit `maxDataStoreReplicas` (D25) and `dropIfUnusedFor` matter more for such a library than for Salesforce.
+
+**Conclusion.** The concept holds: the two-layer split, the paired subgraph with opaque state, the freshness contract and the required reconcile all fit Xero without change, and D40's move of change detection into the subgraph is what makes it fit. The check found one gap in the delta contract (`groupKey`, now added), one missing limit (per library), and one extension worth designing later (replica groups, Q29).
 
 ---
 
