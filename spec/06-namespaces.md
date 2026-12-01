@@ -55,6 +55,8 @@ erDiagram
   NAMESPACE {
     long id
     string name
+    string description "optional (D43)"
+    string description_source "USER or AUTO"
     string kind "SHARED SCRATCH RUN REPLICA FOREIGN STAGED"
     timestamp expires_at "SCRATCH only"
     string linked_sandbox "optional, D24"
@@ -86,6 +88,8 @@ erDiagram
   DATASET {
     long id
     string name
+    string description "optional (D43)"
+    string description_source "USER or AUTO"
     string lifetime "PERSISTENT TEMPORARY RETAINED"
     int current_schema_version
     long current_table_id
@@ -129,6 +133,35 @@ A dataset points to a **current physical table**. All atomic operations work by 
 | A statement outside any tree | Once per statement | The statement ends |
 
 Two children of one jobflow therefore read the same version of a dataset, even if a publish or a refresh happens between them. A member that wants the newest version asks for it explicitly (`StoreReader` attribute `repin`).
+
+## 6.3 Descriptions (D43)
+
+**D43 (proposed). Every namespace and every dataset has an optional `description`.** It says in plain words what a dataset holds, or what a namespace is used for, so that someone who finds it later understands its purpose without tracing who created it, how and when.
+
+- Plain text, up to 1000 characters. It is not part of the schema, so changing it creates no schema version.
+- It can be set at creation and changed later by anyone with `MANAGE`:
+  - `StoreOperation` `CREATE` and `CREATE_NAMESPACE`, and `StoreWriter` `createIfMissing`, have a `description` attribute
+  - REST accepts it on create and on `PATCH`, and the Server Console edits it in place
+  - a field's own description already travels in the CloverDX metadata and is kept with the schema version
+- It is shown wherever a name is listed: the Server Console, the Designer dataset picker, REST (`/namespaces`, `/datasets/…/schema`) and MCP `store_list` and `store_schema`. For an AI assistant choosing a dataset, the description is the main clue.
+- Configuration export and import carry it ([§6.1](#61-linking-a-namespace-to-a-sandbox-d24)).
+
+**Defaults.** When the creator gives no description, the store writes one only where it knows something a reader could not easily find out, and only for objects that live long enough to be found by someone else. A generated text is marked `description_source = AUTO`; the first edit by a user makes it `USER`, and the store never overwrites a `USER` text.
+
+| Object | Default when none is given |
+|---|---|
+| Shared namespace | None. The Server Console asks for one on creation and shows namespaces without a description in a filter, but does not require it. |
+| Shared dataset created by a job (`createIfMissing`, publish to a new name) | Stored: *Created by `<component>` in `<sandbox>/<job file>`*. A dataset created by publish takes the description of the run dataset it came from, if that had one. |
+| Shared dataset created in the Server Console or through REST | None |
+| Run namespace | Nothing stored. Where it is listed, the text is composed from the tree record (job, user, start time, D30), which is always current. |
+| Run dataset, `TEMPORARY` | None. It lives for minutes and is seen in the context of its run. |
+| Run dataset, `RETAINED` | Stored, as for a shared dataset created by a job. It outlives the run and may be read days later. |
+| Scratch namespace | Stored: *Scratch space of `<sandbox>/<job file>`, run `<id>`* when a job created it. None when a user created it. |
+| Replica | Stored: the connector's `description` from `library.json` plus its identity parameters, for example *Reads one Salesforce object (OBJECT=Account)*. For a `DATABASE` replica: the connection name and the table or the query's first line. |
+| Staged dataset | Stored: the URL of the file it was staged from |
+| Foreign (`dm`) dataset | Nothing stored. The Data Manager data set's own description is shown. |
+
+Publishing into an existing dataset never changes its description.
 
 ---
 

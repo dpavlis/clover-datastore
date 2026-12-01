@@ -45,6 +45,7 @@
 | D40 | Replica refresh (issue #2, replaces D9) | The capability in `library.json` names a paired replica subgraph written by the connector's author. The store passes it a mode and an opaque state, and applies the FULL or DELTA result it returns. Key and other fields are needed only for merging; change detection is not declared to the store. Without a replica subgraph the connector is run as FULL. Instances stay in the store catalog. | proposed |
 | D41 | Replica management (issue #2) | A Replicas page in the Server Console: every configured replica with last update, time until obsolete, rows and size; actions refresh, purge, pause, roll back, edit, delete. The same through REST. | proposed |
 | D42 | SQL scope (issue #3) | Full SQL over store datasets in `StoreQuery`, REST and MCP: joins, grouping, sub-selects, set operations, window functions, and `INSERT INTO … SELECT`. Compiled by the core, so ACL, row policy and pins always apply. | proposed |
+| D43 | Descriptions | Namespaces and datasets have an optional `description`. The store writes a default only for longer-lived objects it knows something about (job-created shared and `RETAINED` datasets, scratch namespaces, replicas, staged files), marked `AUTO` and never overwriting a user's text. | proposed |
 
 ---
 
