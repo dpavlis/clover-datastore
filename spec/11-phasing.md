@@ -46,7 +46,7 @@ P2 and P3 can be built in parallel. The phases are built in the order of their n
 | After P2 | Done | The lease executors moved out of the engine (D58); loads batch by size (D59); the Oracle load was made fast enough; the first test of the obfuscated build found and fixed two defects (D60). |
 | P3 to P8 | Not started | |
 
-What the build changed in the design is written into the chapters and listed as D50 to D61 in [§12](12-decisions.md#12-decision-register).
+What the build changed in the design is written into the chapters and listed as D50 to D62 in [§12](12-decisions.md#12-decision-register).
 
 **What the gates test against (decided 1 December 2026, changed by D60 on 3 and 4 December 2026).**
 

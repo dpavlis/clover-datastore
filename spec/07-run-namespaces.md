@@ -294,6 +294,8 @@ Run tables use their own name prefix (`DSR_`) and, where configured, a separate 
 
 - **The prefix** has no key of its own. It is `datastore.tablePrefix` with `R` before its last character, so `DS_` gives `DSR_`.
 - **The schema** is `datastore.run.schema`; empty means the store's own schema. The worker account needs the right to use it.
+- **The run schema on Oracle is not supported yet.** On Oracle a schema is a user, so a run schema of another user needs the system-wide `ANY` privileges that D62 rejected for data tables ([§5.5](05-architecture.md#55-type-model)). It has never run live on Oracle, its space counts as 0 in the licence size, and no start check exists for the key on any database. Until this is settled, leave the key empty on Oracle.
+- **The tablespace** of shared data tables (`datastore.data.tablespace`, D62) does not apply to run tables. A table created with `publishTo` is the exception, as above.
 - **D56 (decided 3 December 2026). The catalog records the schema of every physical table.** Changing `datastore.run.schema` therefore affects only tables created afterwards, and the tables already there are still found and cleaned up. The schema is returned by the queries that already read the table name, so no path makes an extra query for it.
 
 | Dialect | `TEMPORARY` tables | Drop |

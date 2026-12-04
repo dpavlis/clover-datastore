@@ -206,7 +206,32 @@ Logical metadata (field name, label, nullability, default, precision and scale, 
 
 Type mapping is owned by the store (class `StoreWriteSql`), not by the engine `JdbcSpecific` and not by the shared `ManagedSqlDialect`, which keeps the Data Manager's six types. `PostgreSpecific` has no type mapping of its own.
 
-**Physical names.** A physical table is the prefix plus its catalog id padded to six digits (`DS_000184`). Its columns are `C1`, `C2`, …, numbered when a field enters the dataset and never reused. The numbers are kept in the schema, so renaming a field (D49) changes no table.
+**Physical names.** A physical table is the prefix plus its catalog id padded to six digits (`DS_000184`). Six digits are the least, not the most: the id is a 19-digit number, shared by shared tables and run tables, and a name gets longer after 999,999 (`DS_1000000`). Its columns are `C1`, `C2`, …, numbered when a field enters the dataset and never reused. The numbers are kept in the schema, so renaming a field (D49) changes no table.
+
+**Where the tables are (D62).** By default the catalog tables, the tables of shared datasets and the run tables are all in the schema of the owner account. Three things keep them apart:
+
+- **Names.** Catalog tables are `<prefix>cat_<name>` and `<prefix>schema_patches`. A data table is the prefix (`DS_`, or `DSR_` for a run table) followed by digits only, in exact case. Cleanup and orphan repair treat nothing else as a data table.
+- **Rights.** The worker account gets its rights per data table and has none on a catalog table ([§5.3](#53-data-plane-how-records-travel)).
+- **Storage.** `datastore.data.tablespace` names a tablespace for the tables of shared datasets, so that data is stored apart from the catalog. Run tables can go to a schema of their own ([§7.11](07-run-namespaces.md#711-physical-storage)).
+
+**D62 (decided 4 December 2026). Data tables are separated from the catalog by tablespace, not by schema.** A schema of its own for shared data tables was considered first and rejected. On Oracle a schema is a user, and the owner account would need system-wide `ANY` privileges (`CREATE`, `ALTER` and `DROP ANY TABLE`, `GRANT ANY OBJECT PRIVILEGE` and others) that reach every schema of the database. A tablespace needs no such right and exists on all three databases.
+
+| | PostgreSQL | Oracle | SQL Server |
+|---|---|---|---|
+| What the key names | a tablespace | a tablespace | a filegroup |
+| Clause on the table and on its indexes | `TABLESPACE "x"` | `TABLESPACE "x"` | `ON [x]` |
+| Large values | TOAST follows the table | LOB segments follow the table | `TEXTIMAGE_ON [x]`, written only when the table has an `NVARCHAR(MAX)` or `VARBINARY(MAX)` column |
+| What the owner account needs | `CREATE` on the tablespace (not for the database's default) | a quota on it, or `UNLIMITED TABLESPACE` | nothing more; the filegroup must exist |
+
+As built:
+
+- **What goes there:** the tables of shared datasets, tables created with `publishTo` (D33) and the staged tables of a `REPLACE`, with their indexes. An index built later on an existing table goes to that table's tablespace, which is read from the database dictionary.
+- **What does not:** run tables and the catalog tables.
+- **Empty key** (the default): no clause is written and the tables go to the default storage of the owner account. This works on every database, including managed services that have only the default storage (Azure SQL Database has one filegroup; some managed PostgreSQL services allow no tablespace of their own).
+- **Changing the key** affects only tables created afterwards. The catalog does not record the tablespace. Repair, licence size and quotas need no change, because they find tables by schema and name and the size functions count every tablespace.
+- **Fallback.** At start the store checks that the tablespace exists and that the owner account may create tables in it. When the check fails or cannot run, the store stays available: it logs one warning that names the key, the value and the reason, and creates tables in the default storage. Tables created during a fallback stay there. A corrected tablespace is used after the next start.
+- **Where an administrator sees it.** The store has no status page yet. While the key is set, the log of every *Data Store Maintenance* task run ends with a line `Data storage: …` that says where tables are created, and why when the tablespace is not used.
+- **Not run live:** SQL Server (the statements are covered by unit tests only), and a tablespace other than the database's default. The test databases have no second tablespace, so the live tests and the gate name the default one (`pg_default`, Oracle `USERS`). The clause, the start check and the fallback are therefore proven, but the placement in a second tablespace is not.
 
 **D26 (decided, Q4). Dates are stored as UTC in a plain timestamp.** A CloverDX `date` is an instant with millisecond precision. Its per-field `timeZone` metadata is used only for formatting.
 
@@ -305,6 +330,7 @@ datastore.lease.ttl=PT10M             # a lease must start executing within this
 datastore.lease.heartbeat=PT30S       # lease executor heartbeat to the lease registry (D32)
 datastore.worker.pool.maxSize=10      # private store pool in each worker (D31)
 datastore.tablePrefix=DS_             # run tables take the same prefix with R before the last character: DSR_ (§7.11)
+datastore.data.tablespace=            # tablespace (SQL Server: filegroup) of shared data tables; empty: default storage (§5.5, D62)
 datastore.lockTimeout=PT5M            # waits for leases and for database locks (§5.3, D57)
 datastore.maintenance.interval=PT5M   # read when the maintenance schedule is created (§5.4)
 datastore.query.timeout=PT5M

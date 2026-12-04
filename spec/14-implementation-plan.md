@@ -343,6 +343,7 @@ Order: P1.1 → P1.2 → P1.3 and P1.4 → P1.5 and P1.6 → P1.7 → P1.8 and P
 | PERF1 | Batches by size and the halving retry. The PostgreSQL lease had dropped to 0.72 times `DBOutputTable` since P1.7a, unnoticed because no gate after P0 ran the benchmark. | D59 |
 | ORA3 | Oracle loads in batches of 50,000 rows | D59 |
 | Obfuscated build | The smoke test on the obfuscated WAR and the two defects it found | D60 |
+| Data tablespace (after the gate) | `datastore.data.tablespace` with its start check and fallback, the SQL Server filegroup clause, a test of a seven-digit table id | D62 |
 
 Left open on purpose: the guard against overlapping maintenance runs (D61), and the Selenium test of the *Data* tab.
 
@@ -479,6 +480,8 @@ Settled before Step 0: the commit rule, the Tomcat installation, and the Postgre
 | 5 | A SQL Server database, or the decision to ship SQL Server as not verified | Before SQL Server is declared supported |
 | 6 | The guard against overlapping maintenance runs (D61) | Before release |
 | 7 | The bound for an Oracle `INSERT` that waits on an uncommitted key (D57) | Before Oracle is declared supported |
+| 8 | A second tablespace on the PostgreSQL and the Oracle test database, to run `datastore.data.tablespace` (D62) with a tablespace that is not the default | Before the key is documented for customers |
+| 9 | `datastore.run.schema` on Oracle: refuse the key at start, or document the `ANY` privileges it needs ([§7.11](07-run-namespaces.md#711-physical-storage)). A start check for the key on every database | Before Oracle is declared supported |
 
 ---
 
