@@ -36,6 +36,8 @@
 | Local runs | `cloveretl.gui/src/com/cloveretl/gui/utils/GuiAuthorityProxy.java`, `E/graph/runtime/PrimitiveAuthorityProxy.java` |
 | Sandbox and workspace permissions | `S/persistent/SandboxPermission.java` (`read`, `write`, `execute`), `S/persistent/WorkspacePermissionType.java` |
 | Shared storage foundation sources | `S/datamanager/schema/SchemaHandler.java` and subclasses, `S/datamanager/{Postgre,Oracle,Mssql}ExceptionTranslator.java`, `S/dbschema/DbSchemaUpdate.java` |
+| The store as built (feature branch) | `S/datastore/**` (catalog, leases, lifecycle, query), `S/api/restdatastore/v1` (REST), `E/datastore/` (the engine contract, `org.jetel.datastore`), `cloveretl.server.worker.commons` package `com.cloveretl.server.worker.commons.datastore` (lease executors, D58), `cloveretl.server/web/WEB-INF/dbpatches/data_store_db/` (store patches), `cloveretl.test.scenarios/datastore/` (scenario and benchmark graphs), `.ai/modules/datastore.md` (orientation file) |
+| Designer web service | `cloveretl.gui.server/wsdl/CloverServerWS.wsdl`, `S/api/webservice/CloverServerWSImpl.java` (`GetStoreReadMetadata`, `GetStoreQueryMetadata`, D50) |
 | Date writing in the DM | `S/datamanager/schema/SchemaHandler.java` (`toTimestamp`, `timestampType`) |
 
 ---
