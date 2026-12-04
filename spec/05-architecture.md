@@ -10,8 +10,9 @@
 | SQL compilation | `S/datastore/query/**` using Calcite (already on the classpath) | `PerformanceLogsManager` (existing Calcite use) |
 | Public REST | `web/WEB-INF/rest/data-store/v1/data-store-openapi.yaml`, generated module `cloverdx.server.rest-datastore`, controllers `S/api/restdatastore/v1` | Public DM REST |
 | MCP tools | `S/mcp/tool/{descriptor,catalog}/datastore`, new `ToolCategory` or reuse of `DATA_MANAGER`'s gate pattern | CLO-37003 |
-| Engine contract | New `IAuthorityProxy` methods that return leases, plus DTOs and the lease executor in `E/datastore/*`. Lease requests from workers go through `ServerAuthorityProxyApi`. Proxied fallback for row-policy datasets and `lease.mode` | DM `IAuthorityProxy` methods, `worker.jndi.datasource` |
-| Job config | `datastore_keep_namespace` added to the engine's job config keys (`E/jobconfig/PropertyKey`), resolved by `S/graph/runtime/GraphConfigManager` (D39) | `log_level` and the other job config properties |
+| Engine contract | New `IAuthorityProxy` methods that return leases, plus the request and session classes and two interfaces, `StoreLeaseWriter` and `StoreLeaseReader`, in `E/datastore/*` (package `org.jetel.datastore`). Lease requests from workers go through `ServerAuthorityProxyApi`. Proxied fallback for row-policy datasets and `lease.mode` | DM `IAuthorityProxy` methods, `worker.jndi.datasource` |
+| Lease executors | `cloveretl.server.worker.commons`, package `com.cloveretl.server.worker.commons.datastore`: the executors behind the two engine interfaces, with one sink class per load method (D58) | — |
+| Job config | `datastore_keep_namespace` (D39) and `datastore_quota_datasets`, `_rows`, `_bytes` ([§7.12](07-run-namespaces.md#712-quotas)) added to the engine's job config keys (`E/jobconfig/PropertyKey`), resolved by `S/graph/runtime/GraphConfigManager` | `log_level` and the other job config properties |
 | Components | `cloveretl.component.commercial`: `StoreReader`, `StoreWriter`, `StoreQuery`, `StoreOperation` | DM readers and writers |
 | Lookup | `cloveretl.lookup.commercial`: `storeLookup` | `ReferenceLookupTable` |
 | Wrangler | `SourceReplicaProvider` in `E/wrangler` (Server implementation in `S/wrangler`), `STORE_READER` emitted by `WConnectorSource`, `WStoreSource` / `WStoreTarget`, lookup index and staging in the source and step conversion | `SourceCacheProvider`, `WDataSetSource` |
@@ -109,11 +110,28 @@ The row is removed when the executor reports completion. A lease whose heartbeat
 
 The worker account still has no rights on catalog tables. The executor reports through the gRPC API, and the core writes the registry.
 
+As built in P1:
+
+- A lease id is the id of its registry row. The node is `cluster.node.id`, or `node01` when that is not set. A write outside any run (an `INSERT` through REST) records run id 0.
+- The wait of replace, truncate, alter and drop for running leases, and the wait of a lease request while a dataset is changing, are both bounded by `datastore.lockTimeout` (default `PT5M`).
+- When the core refuses to lease a write (row policy, `lease.mode`, a rows or bytes quota), the same call opens the proxied write and says why, so the component needs no second request.
+- A swap interrupted by a crash is recovered at the first store request on a node and by maintenance, not at Server start. A change is treated as abandoned after the longer of `lockTimeout` and three heartbeat intervals.
+
+**Bounded lock waits (D57, decided 3 December 2026).** No store path waits for a database lock without a limit, with one exception named below. After an audit of every path on live PostgreSQL and Oracle, ending a change, swap recovery, truncate, index and column DDL, dropping tables, retention batches and keyed updates and deletes all end after about `datastore.lockTimeout`.
+
+- On Oracle the JDBC query timeout does not end a statement that waits for a row lock. The store therefore takes `SELECT … FOR UPDATE WAIT n` first, retries DDL that fails at once with ORA-00054 until the bound, and precedes `ALTER TABLE ADD` by `LOCK TABLE … IN EXCLUSIVE MODE WAIT n`.
+- PostgreSQL bounds the row wait of a keyed write by `datastore.query.timeout`, Oracle by `lockTimeout`.
+- **The exception:** an Oracle `INSERT` that meets another transaction's uncommitted key waits without a bound. Oracle offers no `WAIT` clause for it. This is left as it is for now.
+- Publish copies have no statement timeout and so no bound on either database ([§7.4](07-run-namespaces.md#74-publish-build-in-isolation-swap-atomically)).
+- SQL Server is not covered by the audit.
+
 **Worker connections (D31, proposed).** Each worker gets a connection pool for the store DB that is **private to the lease executor**:
 
 - It is created from the store's own settings, not from `worker.jndi.datasource[n].*`, and it is **not bound in JNDI**. Pools configured through `worker.jndi.datasource` are JNDI resources in the worker, and a graph DB connection can name one. A store pool registered that way would let any graph read store tables with a plain `DBInputTable`.
 - The store DB's JDBC driver must be in the worker classpath (`worker.classpath`, by default `${clover.home}/worker-lib`). The server checks this at worker start.
-- The pool size is `datastore.worker.pool.maxSize`. A graph holds one connection per store component that is running, so this bounds the store components a node can run at once.
+- The pool size is `datastore.worker.pool.maxSize` (default 10). A graph holds one connection per store component that is running, so this bounds the store components a node can run at once.
+- The worker pool always takes its URL and driver from `datastore.jdbc.url` and `datastore.jdbc.driverClassName`, whatever `datastore.datasource.type` is. With `JNDI` or `datamanager`, an administrator sets these two keys as well, or no lease can be executed.
+- The core's own pool for the owner account has a fixed maximum of 20 connections. It retries with the system database's `datasource.tries` and `datasource.tries.delay`.
 
 **Two DB accounts:**
 
@@ -128,15 +146,22 @@ The worker account still has no rights on catalog tables. The executor reports t
    - `OFF`: everything is proxied
 3. **The worker account's grants are managed by the core** on each table's creation, drop and policy change. They never include catalog, audit or DM tables.
 
-The proof of concept still measures both modes on a 10M-row load, so the cost of `OFF` is known to administrators who choose it.
+The proof of concept measured both modes on a 10M-row load into PostgreSQL: the lease ran at 3.50 times the rate of `DBOutputTable` and the proxied write at 3.42 times, so the cost of `OFF` is small on that setup.
 
 **Bulk load** uses the JDBC bulk APIs inside the lease executor:
 
-- `CopyManager` for PostgreSQL
-- `SQLServerBulkCopy` for SQL Server
-- array binding or direct-path for Oracle
+| Database | Load method | State |
+|---|---|---|
+| PostgreSQL | Binary `COPY` through `CopyManager` | Built and measured |
+| Oracle | Array binding (JDBC batches of 50,000 rows). Direct path is not used: it needs a commit per batch (ORA-12838), which would break the one-transaction write and the retry of a failed batch, and it measured no faster. | Built and measured |
+| SQL Server | `SQLServerBulkCopy` | Written, not run against a live database |
+| Any other case | JDBC batches of the lease's single-row statement | Fallback, logged once per load method |
 
-They are new to the codebase, and they run in the worker against the driver in `worker-lib`.
+**D58 (decided December 2026). The engine owns the contract, the Server owns the executors.** The executors and the PostgreSQL `COPY` encoder are in `cloveretl.server.worker.commons`, not in the engine as first placed. They are compiled against the PostgreSQL and SQL Server drivers, which are not bundled, and no longer call them by reflection. The engine keeps the request and session classes and the interfaces `StoreLeaseWriter` and `StoreLeaseReader`, which `IAuthorityProxy` returns. When a bulk API cannot be used, because the driver's classes are not there or the connection is not the vendor's, the lease runs in JDBC batches instead of failing.
+
+**Batches and the retry of a failed batch.** A bulk batch ends at 8 MB of records or at the lease's row limit, whichever comes first. A failed batch is sent again in halves, each after a savepoint, down to 64 rows, which go row by row. The records of one batch stay in memory for this, about 8 MB per running lease. Sizing by bytes matters because each batch costs several round trips to the database (a savepoint, the load, the release): with batches of 1,000 rows a 10M-row load ran 3.6 times slower than with one stream.
+
+**D59 (decided 4 December 2026). A load through the store must be at least 1.5 times as fast as `DBOutputTable`** writing the same rows to the same database from the same worker. The benchmark of P0 is run again after every change to the write path. Measured on 10M rows after the batch change: 2.62 times on PostgreSQL 18.6 (118,018 rows/s) and 1.79 times on Oracle 26ai Free (143,618 rows/s; informative only, because of that edition's limits).
 
 ## 5.4 Where the catalog lives
 
@@ -152,6 +177,14 @@ The Data Manager keeps metadata in the **system DB** and data in the DM DB. The 
 - Oracle: DDL auto-commits, so swap uses a two-phase protocol with a recoverable `SWAPPING` state
 
 Users, groups and run records stay in the system DB and are referenced by id. A repair task reconciles catalog rows with physical tables (orphans in either direction).
+
+As built in P1 and P2:
+
+- **Patches.** The catalog is created and upgraded by patches of its own, in `WEB-INF/dbpatches/data_store_db` (key `dbPatches.datastore.location`), recorded in the table `<prefix>schema_patches`. A pending store patch on an existing store database asks for the same upgrade confirmation as a system database patch. A failed store patch makes the store unavailable, not the Server. With `persistence.generateDdl=true` no patches run, so there is no catalog either; this is how the Data Manager behaves too.
+- **Maintenance** is the task type `datastore_maintenance`, run by a Quartz schedule that an installer creates at start when the store is enabled and no such schedule exists. The administrator edits the interval on the schedule afterwards. With the store off nothing is created, and a schedule left over from earlier finishes as `Skipped`. No cluster lock is taken: every step is a conditional update or an ordinary leased write.
+- **Order of one maintenance run:** recover interrupted changes, remove dead leases, release finished trees, release expired namespaces, release kept data over its budget, drop expired scratch namespaces, then expired snapshot tokens, the orphan repair and the retention rules.
+- **Orphan repair.** An orphan table is dropped at its second sighting, at least one interval after the first, because PostgreSQL keeps no creation time for a table. The repair looks in the store schema, the current run schema and every schema recorded in the catalog.
+- **Overlapping runs (D61, decided 4 December 2026).** When a maintenance run takes longer than the interval, the next one starts while it is still going. The result stays correct, but work is done twice and one deletion can leave several audit records. A guard that skips a run while the node's previous one is going is left for later.
 
 ## 5.5 Type model
 
@@ -171,7 +204,9 @@ They come only after their mapping, null handling and SQL behaviour have been pr
 
 Logical metadata (field name, label, nullability, default, precision and scale, format hints) is stored as a **versioned schema** with a monotonic version number. Writers state the version they expect. A mismatch either fails or, for additive changes, upgrades with `LayoutDiff`-style DDL.
 
-Type mapping is owned by the managed storage foundation, not by the engine `JdbcSpecific`. The DM already does this, and `PostgreSpecific` has no type mapping of its own.
+Type mapping is owned by the store (class `StoreWriteSql`), not by the engine `JdbcSpecific` and not by the shared `ManagedSqlDialect`, which keeps the Data Manager's six types. `PostgreSpecific` has no type mapping of its own.
+
+**Physical names.** A physical table is the prefix plus its catalog id padded to six digits (`DS_000184`). Its columns are `C1`, `C2`, …, numbered when a field enters the dataset and never reused. The numbers are kept in the schema, so renaming a field (D49) changes no table.
 
 **D26 (decided, Q4). Dates are stored as UTC in a plain timestamp.** A CloverDX `date` is an instant with millisecond precision. Its per-field `timeZone` metadata is used only for formatting.
 
@@ -206,6 +241,10 @@ data_store_all
  └─ data_store_use          (read/write per ACL; required for components and REST)
 ```
 
+- `data_store_use` is required for every call, also from a holder of `data_store_admin`.
+- **The installer's admin group gets `data_store_all`** (D53, decided 3 December 2026). Existing installations get it by a system database patch. Without this, the administrator of a fresh installation could not use the store until someone granted it.
+- The branch shows in the group permission tree also when the store is switched off, because a permission cannot be hidden by configuration. The same holds for the maintenance task type in the list of task types.
+
 **Object ACL.** Grants are on the namespace and are inherited by its datasets. A dataset can narrow them. Grants come from two sources (D24):
 
 - **Explicit grants** to users or groups
@@ -218,11 +257,18 @@ data_store_all
 | `MANAGE` | Create, drop, alter, publish into |
 | `ADMIN` | Grants and policies |
 
+Rules as built in P1:
+
+- **Narrowing.** A dataset with grant rows of its own gives the lower of the namespace level and the dataset level, and a caller with no matching dataset grant has no access. Two things are never narrowed: `ADMIN` on the namespace, and `data_store_admin`.
+- Dropping a namespace needs `ADMIN`. Changing a description needs `MANAGE`.
+- Derived grants are listed in [§6.1](06-namespaces.md#61-linking-a-namespace-to-a-sandbox-d24).
+- An object the caller cannot reach at all is reported as not found. One the caller can see, with too low a level, is reported as forbidden.
+
 **Row policy.** A policy limits which rows of one dataset a caller can read. It is a filter in the text form of the structured read ([§10.3](10-components-and-apis.md#103-structured-read)), over the dataset's logical fields, which may also name principal attributes in place of a literal:
 
 - `user.name`
 - `user.groups` (with `IN`)
-- user properties (`user.property.<name>`)
+- user properties (`user.property.<name>`). The Server user has no free-form properties, so the names are `firstName`, `lastName`, `email` and `domain`.
 - for a run, its sandbox and job file (`run.sandbox`, `run.jobFile`)
 
 Example: `region IN user.groups OR owner = user.name`.
@@ -241,12 +287,15 @@ The policy is compiled below every scan: in a structured read it is added to the
 
 ## 5.7 Configuration (proposed keys)
 
+The keys of the first block exist in the product's `config.properties` after P2, with these defaults. The second block is still proposed, for the phases named.
+
 ```properties
+# Built (P0 to P2)
 datastore.enabled=false
 datastore.datasource.type=            # JDBC | JNDI | datamanager | empty (disabled)
 datastore.datasource.jndiName=
-datastore.jdbc.driverClassName=
-datastore.jdbc.url=
+datastore.jdbc.driverClassName=       # also needed by the worker pool with JNDI or datamanager (§5.3)
+datastore.jdbc.url=                   # the same
 datastore.jdbc.username=
 datastore.jdbc.password=
 datastore.jdbc.worker.username=       # DML-only account used by leases in workers (§5.3)
@@ -254,26 +303,37 @@ datastore.jdbc.worker.password=
 datastore.lease.mode=ALL              # ALL | SYSTEM_JOBS | OFF (§5.3)
 datastore.lease.ttl=PT10M             # a lease must start executing within this time (§5.3)
 datastore.lease.heartbeat=PT30S       # lease executor heartbeat to the lease registry (D32)
-datastore.worker.pool.maxSize=        # private store pool in each worker (D31)
-datastore.tablePrefix=DS_
-executor.datastore_keep_namespace=NEVER  # server-wide default of the keep switch: NEVER | ON_FAILURE | ALWAYS (D39)
-datastore.run.retainOnFailure=PT24H   # how long a kept tree's TEMPORARY data stays (§7.7)
-datastore.run.keptMaxBytes=           # storage budget for all KEPT run data, oldest released first (D39)
+datastore.worker.pool.maxSize=10      # private store pool in each worker (D31)
+datastore.tablePrefix=DS_             # run tables take the same prefix with R before the last character: DSR_ (§7.11)
+datastore.lockTimeout=PT5M            # waits for leases and for database locks (§5.3, D57)
+datastore.maintenance.interval=PT5M   # read when the maintenance schedule is created (§5.4)
+datastore.query.timeout=PT5M
+datastore.query.maxRows=              # a SELECT over the limit is refused, not cut (§10.2)
+datastore.rest.snapshotTtl=PT15M
+datastore.rest.uploadTtl=PT24H
+datastore.rest.maxInlineBytes=
+datastore.rest.defaultRateLimit=
 datastore.run.retainedDefault=P7D     # retention of RETAINED run datasets unless the dataset sets its own (§7.3)
 datastore.run.drainWarnAfter=PT6H     # report a namespace still DRAINING (daemon child) after this
 datastore.run.schema=                 # optional separate DB schema for run tables (§7.11)
+datastore.run.retainOnFailure=PT24H   # how long a kept tree's TEMPORARY data stays (§7.7)
+datastore.run.keptMaxBytes=           # storage budget for all KEPT run data, in bytes, oldest released first (D39)
 datastore.scratch.maxTtl=P7D          # longest TTL a scratch namespace may ask for (§7.9)
+datastore.run.defaultQuota.datasets=  # empty = no limit (§7.12)
 datastore.run.defaultQuota.rows=
 datastore.run.defaultQuota.bytes=
-datastore.query.timeout=PT5M
-datastore.query.maxRows=
+dbPatches.datastore.location=/WEB-INF/dbpatches/data_store_db
+executor.datastore_keep_namespace=NEVER  # server-wide default of the keep switch: NEVER | ON_FAILURE | ALWAYS (D39)
+
+# Proposed (P3 and P4)
 datastore.replica.maxConcurrentRefreshes=4
 datastore.staged.maxBytes=            # storage budget of the staged namespace (LRU)
 datastore.staged.idleTtl=P14D
-datastore.maintenance.interval=PT5M
 wrangler.lookup.inMemoryMaxBytes=      # above this a lookup uses the lookup index (§9.5)
 wrangler.staging.mainSourceMinBytes=   # main file sources at least this large are staged (§9.6)
 ```
+
+Server keys parse no units for sizes, so byte values are plain numbers.
 
 ## 5.8 Licensing
 
@@ -286,6 +346,8 @@ wrangler.staging.mainSourceMinBytes=   # main file sources at least this large a
 | `maxDataStoreBytes` (optional) | Total stored size across all namespaces (shared, scratch, run, replica, staged), from catalog statistics | A warning at 90 %. Above 100 %, writes that grow storage are refused, except replica refreshes of existing replicas. Reads, drops and truncates always work. |
 
 **How it is built (decided 1 December 2026).** Every licence check is in the code from the first phase, at the places this table names, but all of them ask one class, the store's licence gate, and nothing else reads the licence. Until the licence format carries the Data Store properties, that class answers "enabled" and "no limit". When the licence gets its properties, only that class changes: it then reads the property that says whether the Data Store is enabled, and the limits. No check has to be found and added later.
+
+As built: `LicenseModules.dataStore` exists, and the gate is the class `DataStoreLicenseGate`. The stored size is read from the database's own statistics over the store's tables, shared (`DS_`) and run (`DSR_`) alike, including a separate run schema. On Oracle a run schema that is another user counts as 0, because the owner account cannot read that user's segments. The limit is checked when a write starts and before each commit, and not for a `DELETE`.
 
 When a limit is absent, it does not apply. Packaging can therefore change in the licence file without code changes. The limits are a new kind of licence property, next to the seat counts in `LicenseMaxUserCounts` but not a user count, and are read by `LicenseBean`.
 

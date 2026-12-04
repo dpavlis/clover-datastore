@@ -36,16 +36,31 @@ P2 and P3 can be built in parallel. The phases are built in the order of their n
 
 **Phases added on 1 December 2026.** The MCP tools, the Server Console pages for browsing the catalog, and the Designer dataset picker were named in the spec but placed in no phase. They are now specified ([§10.5](10-components-and-apis.md#105-mcp-tools) to [§10.7](10-components-and-apis.md#107-designer-optional)) and are phases P6, P7 and P8. Until P7, the user interfaces of the store are the *Data* tab of the execution history (P2) and the Replicas page (P3); everything else goes through components and REST.
 
-**What the gates test against (decided 1 December 2026).**
+**Where the build stands (4 December 2026).**
 
-- **Database.** Every test that talks to a database runs on **PostgreSQL 18.6**, in a database kept for this purpose. The store is still written for PostgreSQL, Oracle and SQL Server: each has its dialect, DDL and patches. For Oracle and SQL Server the gates check the generated SQL and DDL as text, in unit tests, and nothing more. Where a criterion below says "all three databases", it means executed on PostgreSQL and generated correctly for the other two. Neither Oracle nor SQL Server is declared supported until the same tests have run against it, which is a separate step after these phases.
+| Phase | State | Gate result |
+|---|---|---|
+| P0 | Accepted | All criteria passed on PostgreSQL. The 10M-row lease ran at 3.50 times `DBOutputTable`, the proxied write at 3.42 times. Calcite needed corrections for every dialect ([§10.2](10-components-and-apis.md#102-sql-scope-d42)), none of them a reason to change the design. |
+| P1 | Accepted 3 December 2026 | All 14 criteria passed on PostgreSQL, and afterwards on Oracle. Five questions from the gate were decided: D50 to D54. |
+| P2 | Accepted 4 December 2026 | All 12 criteria passed on PostgreSQL and on Oracle, single node and two-node cluster. The *Data* tab was checked by hand, because its Selenium test could not run. |
+| After P2 | Done | The lease executors moved out of the engine (D58); loads batch by size (D59); the Oracle load was made fast enough; the first test of the obfuscated build found and fixed two defects (D60). |
+| P3 to P8 | Not started | |
+
+What the build changed in the design is written into the chapters and listed as D50 to D61 in [§12](12-decisions.md#12-decision-register).
+
+**What the gates test against (decided 1 December 2026, changed by D60 on 3 and 4 December 2026).**
+
+- **Database.** Every test that talks to a database runs on **PostgreSQL 18.6** and, since the P2 gate, on **Oracle** as well (Oracle AI Database 26ai Free), each in a database kept for this purpose. The store is written for PostgreSQL, Oracle and SQL Server: each has its dialect, DDL and patches. For SQL Server the gates check the generated SQL and DDL as text, in unit tests, and nothing more. Where a criterion below says "all three databases", it means executed on PostgreSQL and Oracle and generated correctly for SQL Server. SQL Server is not declared supported until the same tests have run against it, which is a separate step after these phases.
+- **Limits of the Oracle test.** The Free edition is the 23ai line, newer than what customers may run, and it includes Enterprise Edition options. A pass on it does not prove an older release or Standard Edition. The lowest supported Oracle version is still to be named; the store uses no syntax that needs 23ai. Throughput measured on this edition is informative only.
+- **The obfuscated build.** The shipped WAR is obfuscated, and the first three gates ran on the plain one. The store's integration tests cannot run on the obfuscated WAR, because their scripts name internal classes that obfuscation renames. Each gate therefore runs a smoke test on the obfuscated WAR: the worker starts, a load through a lease and one through `DBOutputTable` give the same data, the REST routes answer, and the *Data* tab renders. Its first run found two defects that only the obfuscated build had: the worker could not start, and every REST error came back as an HTML page.
+- **Throughput.** The load benchmark of P0 is run again after any change to the write path, against the rule of D59.
 - **Licence.** The licence gate answers "enabled" for now ([§5.8](05-architecture.md#58-licensing)). That every entry point asks the gate, and refuses when it says no, is tested in unit tests that replace the gate's answer. It is not tested on a deployed Server until a real licence property exists.
 
 Exit criteria per phase:
 
 - **P0**:
   - The acceptance statements A1 to A8 ([§11.1](#111-acceptance-statements)) compile for all three databases, run, and give the reference result. The statements of A8 are refused.
-  - A 10M-row load through a lease, from a worker with the bulk API, reaches at least half the rate of `DBOutputTable` writing the same rows to the same database from the same worker (decided 1 December 2026). Proxied mode is measured and reported for comparison.
+  - A 10M-row load through a lease, from a worker with the bulk API, reaches at least half the rate of `DBOutputTable` writing the same rows to the same database from the same worker (decided 1 December 2026). Proxied mode is measured and reported for comparison. Since 4 December 2026 the standing rule is stricter: at least 1.5 times (D59).
   - For each acceptance statement, the output metadata derived by the compiler has the expected CloverDX field names and types, and `SELECT *` returns the logical fields only, never a system column.
   - The time and heap the compiler needs per statement are measured and reported.
   - The worker account cannot run DDL, cannot touch catalog tables, and has no grant on a table with row policy.

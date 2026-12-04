@@ -5,6 +5,8 @@ This chapter is the brief for the coding agents that implement the Data Store in
 
 It is a plan, not a design. Where it and chapters 1 to 13 disagree, the chapters win and the plan is corrected.
 
+**Where the work stands (4 December 2026).** Step 0 and the phases P0, P1 and P2 are built and accepted. Everything is on the branch `CLO-37994-data-store`; nothing is pushed. P3 is next. The sections below are kept as the record of what was planned; each built phase has a paragraph on what was built besides. The deviation log was folded into chapters 5 to 12 on 4 December 2026, up to its entry 53.
+
 ## 14.1 How the work is organised
 
 ```mermaid
@@ -34,11 +36,11 @@ The orchestrator needs all of these before Step 0. It stops and asks if one is m
 | Input | Where | Note |
 |---|---|---|
 | This specification | This repository, `spec/` | Read chapters 1 to 13 in full once. The spec is self-contained (D46): no other design document is needed. Every subagent brief then names the sections it needs. |
-| The product source | The CloverDX product repository, branch `master` | Read `AGENTS.md`, `.ai/architecture.md`, `.ai/modules/server.md`, `.ai/conventions/*.md` and `cloveretl.server/src/integrationTest/AGENTS.md` first. |
+| The product source | The CloverDX product repository, branch `master` | Read `AGENTS.md`, the rules under `.claude/rules/` and `cloveretl.server/src/integrationTest/AGENTS.md` first. The files `.ai/architecture.md`, `.ai/modules/server.md` and `.ai/conventions/*.md`, which an earlier version of this plan named, do not exist. On the feature branch, `.ai/modules/datastore.md` is the orientation file of the store (rule 12) and is read before any work on it. |
 | Code references | [Appendix A](appendix-a-code-references.md) | The existing classes each piece follows. Check each path against the code. The appendix was written against an earlier `master`. |
 | Design review | `review/2026-11-27-design-review.md` | Explains why D30 to D38 exist. |
 
-**Status of the decisions.** D1 to D29 are *decided*. D30 to D49 are *proposed* in [§12](12-decisions.md#12-decision-register). For implementation, both are the baseline. An agent does not reopen a decision. If the code makes one impossible or clearly wrong, it stops that work package and reports ([§14.4](#144-rules-for-every-agent), rule 6).
+**Status of the decisions.** D1 to D29 are *decided*. D30 to D49 are *proposed* in [§12](12-decisions.md#12-decision-register). D50 to D61 were decided by the product owner while P1 and P2 were built. For implementation, all of them are the baseline. An agent does not reopen a decision. If the code makes one impossible or clearly wrong, it stops that work package and reports ([§14.4](#144-rules-for-every-agent), rule 6).
 
 ## 14.3 Step 0: ticket, branch, test rig
 
@@ -84,18 +86,21 @@ The name follows the existing branches: the key of the parent ticket, then a sho
 These go into every subagent brief, by reference to this section.
 
 1. **`AGENTS.md` of the product repository applies**, with the two exceptions in rule 2. This covers style, the file header, minimal diffs, no new dependencies without a request, reuse before new helpers, and tests next to related tests.
-2. **Commits.** `AGENTS.md` says never to commit without being asked. For this work the product owner's handover of this plan is the request: the orchestrator commits **on the feature branch only**, once per finished work package, after its checks pass. The message has the two-key form used in `git log`, parent first and the phase's sub-task second: `UPDATE: CLO-37994/<phase key> - <what changed>`, for example `UPDATE: CLO-37994/CLO-37996 - …` in P1. A subagent never commits. Nobody pushes, opens a pull request or merges without the product owner asking for it. *(This rule is the plan's proposal and needs the product owner's confirmation before Step 0.)*
+2. **Commits.** `AGENTS.md` says never to commit without being asked. For this work the product owner's handover of this plan is the request: the orchestrator commits **on the feature branch only**, once per finished work package, after its checks pass. The message has the two-key form used in `git log`, parent first and the phase's sub-task second: `UPDATE: CLO-37994/<phase key> - <what changed>`, for example `UPDATE: CLO-37994/CLO-37996 - …` in P1. A subagent never commits. Nobody pushes, opens a pull request or merges without the product owner asking for it. The product owner confirmed this rule before Step 0. A package that belongs to no phase (a refactoring, a performance fix) is committed under the parent key alone.
 3. **`AGENTS.md` asks for a plan before a large change.** This chapter is that plan for the feature. A subagent still starts each work package by listing the files it will touch and the public surfaces it changes, and the orchestrator checks the list against the package before coding starts.
 4. **Scope.** A work package changes only what its row names. Something found on the way that belongs elsewhere is reported, not fixed.
 5. **Compatibility surfaces are named in the commit message** when touched: `plugin.xml` entries, `IAuthorityProxy`, `ServerFacade`, REST and SOAP contracts, JAXB import and export, database patches, configuration keys, permissions (`Operation`), licence modules.
 6. **Deviations.** If the code contradicts the spec, or a decision cannot be built as written, the agent stops the package, writes down what it found with file and line, proposes an alternative, and waits. The orchestrator collects these in the deviation log (`.doc/specifications/CLO-37994_Data-Store_deviations.md` in the product repository) and passes them to the product owner. The spec is then changed by pull request in this repository, never silently in code.
 7. **Names in the spec are proposals** (routes, property keys, class names, table names). Use them unless a nearby convention in the code says otherwise, and log each rename as a deviation so the spec follows.
 8. **Feature switch.** With `datastore.enabled=false` (the default), the Server must behave exactly as before the branch. Every phase gate re-checks this.
-9. **Three dialects, one live database.** Anything that produces SQL or DDL is written for PostgreSQL, Oracle and SQL Server from the start, behind the dialect layer. It is executed and tested on PostgreSQL 18.6 only. For Oracle and SQL Server the package has unit tests that check the generated SQL and DDL as text. Dialect-specific code that could not be run is marked in the code and listed in the gate report as *not verified against a live database*.
+9. **Three dialects, two live databases.** Anything that produces SQL or DDL is written for PostgreSQL, Oracle and SQL Server from the start, behind the dialect layer. It is executed and tested on PostgreSQL 18.6 and, since the P2 gate, on Oracle (D60). For SQL Server the package has unit tests that check the generated SQL and DDL as text. Dialect-specific code that could not be run is marked in the code and listed in the gate report as *not verified against a live database*. Code for Oracle uses no syntax that needs release 23ai and no Enterprise Edition option; where one cannot be avoided, it goes to the deviation log.
 10. **Licence checks.** Every entry point asks the store's licence gate ([§5.8](05-architecture.md#58-licensing)). No other code reads the licence, and no check is left out because the gate answers yes today.
 11. **No secrets** in code, tests, logs or commits. Test credentials live in files outside the repository that the rig reads.
 12. **Orientation files.** A phase that adds a subsystem adds or updates `.ai/modules/datastore.md`: short, factual, checked against the code.
 13. **Report honestly.** A subagent's final message says what changed, which tests ran with their counts, what was not done, and what it is unsure of. `BUILD SUCCESSFUL` is not a test result for `integrationTest`; the counts in `cloveretl.server/build/test-results/integrationTest/TEST-*.xml` are.
+14. **The shipped build is obfuscated.** Product code never finds a class, a package or a method by its name in a string: obfuscation renames them. This broke a Spring advice bound by package name and a method called by name. A test or an assertion that must also hold on the obfuscated WAR names no internal class either.
+15. **Load speed is a requirement** (D59). A package that touches the write path runs the load benchmark before it is committed, and reports the figure next to the earlier one.
+16. **No wait without a bound** (D57). A new statement that can wait for a database lock is bounded by `datastore.lockTimeout`, and is tried against a held lock on PostgreSQL and on Oracle. The JDBC query timeout does not end a lock wait on Oracle.
 
 ### Models
 
@@ -125,11 +130,15 @@ Work package **`S0.1`** (Sonnet) builds this once. It lives outside the product 
 | Part | Requirement |
 |---|---|
 | Server under test | A fresh Tomcat 11 installation that the product owner provides for this work, at a path given to the agent. The agent sets up its ports, workspace and system database, and may stop, redeploy and restart it at will. It never touches any other Tomcat or Server on the machine. |
-| Build | `./gradlew :cloveretl.server:tomcatPlainWar` from the repository root produces `clover-plain.war` (check the output path the task reports, under `cloveretl.server/build/`). Engine plugins and webapps changed by a package are rebuilt by the same task; a frontend change needs the webapps built from local sources, not taken from the artifact repository (see the `collectWebappsFromSources` task in `cloveretl.server/build.gradle`). |
+| Build | `./gradlew -PbranchId=master :cloveretl.server:tomcatPlainWar` from the repository root produces `clover-plain.war` (check the output path the task reports, under `cloveretl.server/build/`). The flag `-PbranchId=master` is needed on a branch whose name carries a ticket key: without it the build looks for web apps versioned by that key in the artifact repository and fails. Engine plugins changed by a package are rebuilt by the same task; a frontend change needs the webapps built from local sources, not taken from the artifact repository (see the `collectWebappsFromSources` task in `cloveretl.server/build.gradle`), which is first needed in P3 for the Replicas page. The obfuscated WAR, the one that ships, is built by `tomcatWar`. |
 | Deploy | A script: stop Tomcat, replace the deployed web application with the new WAR, start, wait until the login answers. Every gate uses the script, so a deployment is always the same steps. |
-| Store database | PostgreSQL 18.6, in a fresh database named `cl_datastore` whose credentials the product owner provides. All tests that talk to a database use it; there is no Oracle or SQL Server instance. The account provided is the owner account. The DML-only worker account (D31) is a second role, `cl_datastore_worker`, created with the script below. Tests create what they need and remove it, so the database can be reused; nothing else may be stored in it. |
-| Cluster | A second node for the criteria that name another node or a failover (P1, P2): a second `CATALINA_BASE` on the same Tomcat installation, with its own ports, on the same system database. |
-| Licence | The licence the development build already runs with. No special licence is needed: the store's licence gate answers "enabled" until the licence format has the Data Store properties ([§5.8](05-architecture.md#58-licensing)). |
+| Store database, PostgreSQL | PostgreSQL 18.6, in a fresh database named `cl_datastore` whose credentials the product owner provides. The account provided is the owner account. The DML-only worker account (D31) is a second role, `cl_datastore_worker`, created with the script below. Tests create what they need and remove it, so the database can be reused; nothing else may be stored in it. The store database is kept across deployments, so a test counts only what was written since it started. |
+| Store database, Oracle | Oracle AI Database 26ai Free, its pluggable database, with an owner user and a worker user (see *The worker account on Oracle*). The gates run on it as on PostgreSQL (D60). There is no SQL Server instance. |
+| System database | A second PostgreSQL database, `cl_server`, for the Server's system database and for the Data Manager. The Server integration tests and the Data Manager tests expect a PostgreSQL system database, and `cl_datastore` is reserved for store data. The same system database is used whichever store database a run tests. It is emptied at each deployment. |
+| Two Servers on one Tomcat | The unchanged `master` build and the branch build run side by side from the one Tomcat installation, each with its own `CATALINA_BASE`, ports and schema of the system database. This lets a long baseline run on `master` while branch work is tested. |
+| Cluster | A second node for the criteria that name another node or a failover (P1, P2): one more `CATALINA_BASE`, with its own ports, on the same system database. The two nodes run in different JVM time zones, which the date criterion of P1 needs, and both set `-Dhibernate.jdbc.time_zone=UTC`: without it, nodes in different time zones see each other as not running, an existing problem of the product. |
+| Licence | The licence the development build already runs with, for a single node. No special licence is needed for the store: its licence gate answers "enabled" until the licence format has the Data Store properties ([§5.8](05-architecture.md#58-licensing)). The cluster needs a licence with clustering, which the build generates: `./gradlew :cloveretl.server.license:alternativeLicenses`. It expires and is then generated again; a licence file is never committed. |
+| Data Manager tests | They need `-Pdatabase=postgresql` (the build defaults to another database, and the tests then skip without failing), the test installers enabled on an empty system database, and the test sandboxes under the Server's sandbox home. The suite takes hours, because each test runs three graphs in its setup. It was run for the P0 and P1 gates and left out of the P2 gate by the product owner's decision. |
 | External source (P3, P4) | A Xero developer app and a Xero demo company for the reference library, with the OAuth2 credentials kept outside the repository. The product owner supplies them. There is no Salesforce testing. Xero limits calls per minute and per day, so the tests against it are few, run one at a time, and are not part of every gate re-run: they run once per gate, after everything else passes. |
 | Logs | `all.log` of the Server under test is read after every gate run for errors, also when all tests pass. |
 
@@ -173,6 +182,17 @@ FROM information_schema.role_table_grants
 WHERE grantee = 'cl_datastore_worker';
 ```
 
+With a separate run schema (`datastore.run.schema`), the role also needs `USAGE` on that schema.
+
+### The worker account on Oracle
+
+On Oracle a schema is a user, so the two accounts are two users of the pluggable database:
+
+- **The owner** holds the catalog and the data tables, and has a quota on its tablespace.
+- **The worker** has `CREATE SESSION` and nothing else: no quota, no system privilege, no role. It reaches the data tables through the object grants the Server core gives table by table, as on PostgreSQL.
+
+The check is the same in kind: the worker's object grants, read from the data dictionary, list only data tables without a row policy. Tests that need a second schema are skipped on this setup, because the owner cannot create a user.
+
 ### Kinds of test
 
 Three kinds of test are used, all of them existing mechanisms:
@@ -183,6 +203,15 @@ Three kinds of test are used, all of them existing mechanisms:
 | Server integration tests | `cloveretl.server/src/integrationTest/java/com/cloveretl/server/datastore/` | The deployed Server. Both `-PincludePattern` and `--tests` are needed, and `-PserverUrl`. Cluster classes also need `-PexcludePattern=` and `-PtestEnvironment=cluster`. |
 | Graph scenarios | `cloveretl.test.scenarios` (graphs and jobflows that use the new components) | The deployed Server, with `runTestScenarios --rerun -PtestTarget=server` |
 
+Two more were added while P1 and P2 were built:
+
+| Kind | What it is | Runs against |
+|---|---|---|
+| Live unit tests | Unit tests of the store's classes that talk to a real database. On PostgreSQL each test gets a schema of its own; on Oracle a table prefix of its own in the owner's schema. | The store database, without a Server |
+| Load benchmark | The graphs of P0.6 under `cloveretl.test.scenarios/datastore/benchmark`: the same generated rows loaded through `DBOutputTable` and through the store, three runs each, interleaved, with a check that every run holds the same data | The deployed Server, on PostgreSQL and on Oracle |
+
+The gate tests wait for the sweeper with a maintenance schedule of a few seconds that they create themselves, and pause the Server's own schedule meanwhile.
+
 ## 14.6 The phase gate
 
 Every phase ends with the same procedure. The orchestrator runs it; it does not delegate the verdict.
@@ -191,13 +220,15 @@ Every phase ends with the same procedure. The orchestrator runs it; it does not 
 2. **Build** the WAR from a clean tree. All unit tests of the touched modules pass.
 3. **Deploy** to the Server under test with the deploy script and restart it.
 4. **Feature-off check** (rule 8): with the store disabled, the Server starts without store errors, and the baseline tests of Step 0 give the baseline result.
-5. **Feature-on run** against PostgreSQL 18.6: the phase's integration tests and graph scenarios, then those of all earlier phases. The unit tests of the Oracle and SQL Server dialects ran in step 2.
-6. **Exit criteria.** Each criterion of the phase in [§11](11-phasing.md#11-phasing) is mapped to at least one automated test that names it. The tables below give the mapping. A criterion that cannot be automated is tested by hand and the steps are written into the report.
-7. **Debug and fix.** A failure is reproduced, its cause found in the code or in the spec, and fixed in a follow-up package with a regression test. Then the gate restarts from step 2. A failure caused by the spec goes to the deviation log and waits for the product owner.
-8. **Report.** `.doc/specifications/CLO-37994_Data-Store_P<n>-gate.md` in the product repository: the commit tested, the test counts, each exit criterion with its test and result, the defects found and fixed, open deviations, and what was tested by hand.
-9. **Stop.** The orchestrator hands the report to the product owner and does not start the next phase until told to. This is the point at which the product owner may ask for a push or a pull request.
+5. **Feature-on run** against PostgreSQL 18.6 and then against Oracle: the phase's integration tests and graph scenarios, then those of all earlier phases, single node and cluster. The text tests of the SQL Server dialect ran in step 2. These runs use the plain WAR.
+6. **Obfuscated build** (D60): the smoke test on the obfuscated WAR, on both databases.
+7. **Load benchmark** (D59), when the phase or a package since the last gate touched the write path.
+8. **Exit criteria.** Each criterion of the phase in [§11](11-phasing.md#11-phasing) is mapped to at least one automated test that names it. The tables below give the mapping. A criterion that cannot be automated is tested by hand and the steps are written into the report.
+9. **Debug and fix.** A failure is reproduced, its cause found in the code or in the spec, and fixed in a follow-up package with a regression test. Then the gate restarts from step 2. A failure caused by the spec goes to the deviation log and waits for the product owner.
+10. **Report.** `.doc/specifications/CLO-37994_Data-Store_P<n>-gate.md` in the product repository: the commit tested, the test counts, each exit criterion with its test and result, the defects found and fixed, open deviations, and what was tested by hand.
+11. **Stop.** The orchestrator hands the report to the product owner and does not start the next phase until told to. This is the point at which the product owner may ask for a push or a pull request.
 
-A gate passes only when every criterion passes on PostgreSQL, the dialect unit tests for Oracle and SQL Server pass, the feature-off check passes, and the log shows no new errors. The report lists what was not verified against a live Oracle or SQL Server.
+A gate passes only when every criterion passes on PostgreSQL and on Oracle, the text tests for SQL Server pass, the feature-off check passes, the smoke test passes on the obfuscated WAR, and the logs show no new errors. The report lists what was not verified against a live SQL Server.
 
 ## 14.7 P0: proof of concept
 
@@ -226,6 +257,8 @@ Goal: prove the three risky mechanisms before the catalog is built. P0 code is k
 
 The P0 report also answers: is the lease model fast enough to keep, and did Calcite need workarounds for any dialect? A "no" changes P1 and goes to the product owner before P1 starts.
 
+**Status: built and accepted.** The lease model is kept: the 10M-row lease ran at 3.50 times `DBOutputTable`, the proxied write at 3.42 times. Calcite needed corrections for every dialect, listed in [§10.2](10-components-and-apis.md#102-sql-scope-d42), and none changes P1.
+
 ## 14.8 P1: store core
 
 | Id | Work | Where | Spec | Model |
@@ -243,6 +276,16 @@ The P0 report also answers: is the lease model fast enough to keep, and did Calc
 | P1.11 | Maintenance task, first part: expired leases, expired snapshot tokens, repair of catalog rows against physical tables, and retention rules deleting in batches (D48) | `Task.TaskType.datastore_maintenance`, after `TaskProcessorDataManager` | [§5.4](05-architecture.md#54-where-the-catalog-lives), D32 | Sonnet |
 
 Order: P1.1 → P1.2 → P1.3 and P1.4 → P1.5 and P1.6 → P1.7 → P1.8 and P1.9 → P1.10 → P1.11.
+
+**Status: built and accepted on 3 December 2026.** Packages added on the way:
+
+| Id | Work | Why |
+|---|---|---|
+| P1.6b | Four races in the catalog closed | Found in the review of P1.6 |
+| P1.7a, P1.7b | P1.7 split into the engine contract and the components | Size |
+| P1.10b | `PUT`, `PATCH` and `DELETE` of one record decide what the caller may see in the core, under the lock of the dataset row | Found in review |
+| P1.12 | The gate tests | Written as a package of their own |
+| After the gate | The product owner's five decisions (D50 to D54), then P1 on live Oracle with its fixes (packages ORA1 and ORA2, D57) | The gate's open questions; the Oracle database arrived during P2 |
 
 **Gate P1.**
 
@@ -285,10 +328,23 @@ Order: P1.1 → P1.2 → P1.3 and P1.4 → P1.5 and P1.6 → P1.7 → P1.8 and P
 | `run.*` in a data service tree refused, alternatives named | Integration test calling a data service |
 | Scratch namespace dropped at TTL | Integration test with a short TTL |
 | `run.*` without a run record refused, naming `saveRunRecord` (D30) | Graph scenario |
-| *Data* tab lists the datasets and the switch value | Selenium test in `cloveretl.server.gui.test`, following `.ai/conventions/selenium.md` |
+| *Data* tab lists the datasets and the switch value | Selenium test in `cloveretl.server.gui.test`, following the repository's Selenium conventions. It is written but could not run on the test setup, which has no Chrome; the tab was checked by hand on both databases. It is to be run once a browser is available. |
 | History purge respects `RETAINED` and a running daemon member (D30) | Integration test that triggers the purge |
 | Publish of a `publishTo` table moves no rows (D33) | On PostgreSQL: the physical table id before and after is the same table, and the statement log shows no row copy |
 | Upload session invisible until commit, abandoned one dropped (D34) | Integration test |
+
+**Status: built and accepted on 4 December 2026**, on PostgreSQL and Oracle. One defect of the product was found at the gate and fixed: a commit refused by a quota hung the run. Packages added on the way:
+
+| Id | Work | Why |
+|---|---|---|
+| P2.3b | The schema of each physical table recorded in the catalog | D56 |
+| ORA1, ORA2 | P1 on live Oracle; bounded lock waits; additions to the Oracle function list | D57, D60 |
+| REF1 | The lease executors moved from the engine to the Server's worker library | D58 |
+| PERF1 | Batches by size and the halving retry. The PostgreSQL lease had dropped to 0.72 times `DBOutputTable` since P1.7a, unnoticed because no gate after P0 ran the benchmark. | D59 |
+| ORA3 | Oracle loads in batches of 50,000 rows | D59 |
+| Obfuscated build | The smoke test on the obfuscated WAR and the two defects it found | D60 |
+
+Left open on purpose: the guard against overlapping maintenance runs (D61), and the Selenium test of the *Data* tab.
 
 ## 14.10 P3: replicas
 
@@ -386,9 +442,9 @@ The existing MCP tests that walk every tool (`ToolDescriptorTraceArgumentsTest`,
 | P7.4 | Dataset tabs *Access* and *Storage* | As P7.2, after `DataSetPermissions.vue` | [§10.6](10-components-and-apis.md#106-server-console-data-store-pages), [§6.1](06-namespaces.md#61-linking-a-namespace-to-a-sandbox-d24), D32 | Sonnet |
 | P7.5 | API tokens page | As P7.2 | [§10.6](10-components-and-apis.md#106-server-console-data-store-pages), D34 | Sonnet |
 
-Frontend packages follow `.ai/conventions/frontend/*.md`: Vitest tests next to the components, texts through i18n, and no hand edits in `src/generated-api`.
+Frontend packages follow the repository's frontend conventions: Vitest tests next to the components, texts through i18n, and no hand edits in `src/generated-api`.
 
-**Gate P7.** The WAR is built with the webapps from local sources. Each criterion of [§11](11-phasing.md#11-phasing) P7 gets a Selenium test in `cloveretl.server.gui.test`, written by `.ai/conventions/selenium.md`, except:
+**Gate P7.** The WAR is built with the webapps from local sources. Each criterion of [§11](11-phasing.md#11-phasing) P7 gets a Selenium test in `cloveretl.server.gui.test`, written by the repository's Selenium conventions, except:
 
 | Criterion | Tested by |
 |---|---|
@@ -410,15 +466,19 @@ Built only when the product owner asks for it after P7.
 
 **Gate P8.** Designer code is Eclipse PDE code and has weak automated coverage for dialogs. The logic behind the dialog (loading the tree, filling the attribute, mapping validation errors) is unit-tested in `cloveretl.gui/test`. The three criteria of [§11](11-phasing.md#11-phasing) P8 are then checked by hand in a Designer started from the branch against the Server under test, and the steps and results are written into the gate report. If the agent cannot start a Designer, it says so, and the product owner runs this check.
 
-## 14.16 To settle before the work starts
+## 14.16 To settle
+
+Settled before Step 0: the commit rule, the Tomcat installation, and the PostgreSQL database with its two accounts. Still open:
 
 | # | Item | Needed for |
 |---|---|---|
-| 1 | Confirm the commit rule of [§14.4](#144-rules-for-every-agent) (rule 2), or replace it | Step 0 |
-| 2 | The path of the fresh Tomcat 11 installation | Step 0 |
-| 3 | The credentials of the PostgreSQL 18.6 database `cl_datastore`, and the password of the worker role `cl_datastore_worker` if the product owner creates it ([§14.5](#145-test-environment)) | Step 0 |
-| 4 | A Xero developer app, a demo company and its OAuth2 credentials | P3.10, gates P3 and P4 |
-| 5 | Whether P6 and P7 stay after P5 or move forward to follow P3 | After gate P3 |
+| 1 | A Xero developer app, a demo company and its OAuth2 credentials | P3.10, gates P3 and P4 |
+| 2 | Whether P6 and P7 stay after P5 or move forward to follow P3 | After gate P3 |
+| 3 | The lowest Oracle version the store supports, and a database of that version to test on | Before Oracle is declared supported |
+| 4 | A browser on the test setup for the Selenium tests | The *Data* tab test of P2, and gates P3 and P7 |
+| 5 | A SQL Server database, or the decision to ship SQL Server as not verified | Before SQL Server is declared supported |
+| 6 | The guard against overlapping maintenance runs (D61) | Before release |
+| 7 | The bound for an Oracle `INSERT` that waits on an uncommitted key (D57) | Before Oracle is declared supported |
 
 ---
 

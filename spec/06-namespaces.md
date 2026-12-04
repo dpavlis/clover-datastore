@@ -14,6 +14,8 @@ Every dataset name is scoped by a namespace. The **namespace** is the unit of is
 
 Addressing: `namespace.dataset` everywhere (components, REST, SQL). `run.x` always means the caller's own tree. An unqualified name is an error. There is no search path, so a temporary table never silently shadows a shared one.
 
+Names are unique ignoring case. One more kind exists in the catalog and is never listed or addressable, not even by an admin: `UPLOAD`, with the reserved name `_uploads`, which holds the tables of REST upload sessions ([§10.1](10-components-and-apis.md#101-rest-for-applications-d34)).
+
 ## 6.1 Linking a namespace to a sandbox (D24)
 
 **D24 (decided, Q3). Namespaces have their own ACL, plus an optional link.** An admin can link a shared or scratch namespace to **one** sandbox or Wrangler workspace. The link adds grants derived from that sandbox's permissions, so teams organised by sandbox don't administer permissions twice.
@@ -23,6 +25,7 @@ Addressing: `namespace.dataset` everywhere (components, REST, SQL). `run.x` alwa
 | Sandbox `read` | `READ` |
 | Sandbox `write` | `WRITE` + `MANAGE` |
 | Sandbox `execute` | None. Running jobs does not imply data access. |
+| Sandbox owner, or the permission `sandbox_unlimited_access` | `WRITE` + `MANAGE` |
 | Workspace `VIEWER` | `READ` |
 | Workspace `EDITOR` | `WRITE` + `MANAGE` |
 | Workspace admin | `WRITE` + `MANAGE` |
@@ -34,7 +37,7 @@ Rules for links:
 - The effective permission is the union of explicit and derived grants. Row policy applies on top of either, as always.
 - **Names stay global.** A link does not make `ns.dataset` resolve differently per sandbox. For portability between dev, test and prod, jobs use parameters (`${CRM_NS}.customers`).
 - **Deleting the sandbox drops the link, never the namespace.** Store data is not deleted as a side effect. The namespace is reported as unlinked.
-- **Configuration export and import** (the server config JAXB model, as for DM data sets) carries namespace definitions, explicit grants and the link by sandbox code. Data is never exported.
+- **Configuration export and import** (the server config JAXB model, as for DM data sets) carries namespace definitions, explicit grants and the link by sandbox code. Data is never exported. As built, this covers shared namespaces only, and only with "export all" and "import all": there is no checkbox in the Server Console and no include value in REST for the store yet (left to P7). The store part of an import is applied last and is not rolled back if the Server's own transaction fails afterwards.
 - **Wrangler convenience.** A workspace's linked namespace is offered as the default target namespace in Wrangler. This only suggests a target; it does not change name resolution.
 
 ## 6.2 Catalog model
@@ -136,6 +139,19 @@ erDiagram
   }
 ```
 
+**The catalog as built (P1 and P2).** The diagram shows the model. The tables differ from it in these points:
+
+- **Names.** Catalog tables are `<prefix>cat_<name>` (`DS_cat_namespace`, `DS_cat_dataset`, `DS_cat_physical_table`, `DS_cat_lease`, …), with unquoted names. The patch table is `<prefix>schema_patches`.
+- **`GRANT.level`** is stored as `access_level`, because `LEVEL` is a reserved word in Oracle.
+- **Tables added:** `cat_row_policy_principal` (the users and groups a policy is limited to), `cat_audit` (the store audit), `cat_upload_session` (REST upload sessions).
+- **`cat_dataset`, added columns:** `state` (`ACTIVE`, `CHANGING`, `SWAPPING`), `changing_since`, `swap_from_table_id` and `swap_to_table_id` for write coordination and the two-phase swap on Oracle; `retained_for`, `keep_on_failure` and `publish_to` for run datasets ([§7](07-run-namespaces.md#7-run-scoped-namespaces)).
+- **`cat_namespace`, added columns:** `keep_switch`, `draining_since`, `drain_warned_at`, and the quota of the namespace.
+- **`cat_physical_table.schema_name`** (D56): the database schema the table is in, empty for the store's own schema ([§7.11](07-run-namespaces.md#711-physical-storage)).
+- **`LEASE.kind`**: `BULK_LOAD` is kept as an alias of `APPEND`.
+- **`DATASET.row_count_estimate`** is not maintained. Where a row count is shown or checked it is an exact `COUNT(*)`.
+
+Store patches so far: the catalog of P1, then `0004_run_lifetimes`, `0005_keep_switch`, `0006_publish_to`, `0007_quotas`, `0008_table_schema`, `0009_table_schema_backfill` (programmatic, repeatable after a failure) and `0010_upload_sessions`.
+
 A dataset points to a **current physical table**. All atomic operations work by moving that pointer:
 
 - publish
@@ -151,6 +167,8 @@ A dataset points to a **current physical table**. All atomic operations work by 
 | A statement outside any tree | Once per statement | The statement ends |
 
 Two children of one jobflow therefore read the same version of a dataset, even if a publish or a refresh happens between them. A member that wants the newest version asks for it explicitly (`StoreReader` attribute `repin`).
+
+Dropping a dataset deletes its tree pins and drops its tables at once: a pin cannot outlive its dataset.
 
 ## 6.3 Descriptions (D43)
 
