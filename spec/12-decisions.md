@@ -64,6 +64,7 @@
 | D59 | Load speed | A load through the store is at least 1.5 times as fast as `DBOutputTable`. Batches are sized by bytes, and a failed batch is halved to find the rejected records. The benchmark is run after every change to the write path ([§5.3](05-architecture.md#53-data-plane-how-records-travel)). | decided 4 Dec 2026; built |
 | D60 | What the gates run on | PostgreSQL and Oracle live, SQL Server as text. Integration tests on the plain WAR, a smoke test on the obfuscated WAR at every gate ([§11](11-phasing.md#11-phasing)). | decided 3 and 4 Dec 2026 |
 | D61 | Overlapping maintenance runs | A guard that skips a maintenance run while the node's previous one is still going is left for later. Until then overlapping runs are correct but repeat work ([§5.4](05-architecture.md#54-where-the-catalog-lives)). | decided 4 Dec 2026; not built |
+| D62 | Data tables apart from the catalog | By tablespace, not by schema: `datastore.data.tablespace` (SQL Server: a filegroup) holds the tables of shared datasets and their indexes. Empty by default. A missing or unusable tablespace falls back to the default storage with a warning, and the store stays available. A schema of its own was rejected because of the `ANY` privileges it needs on Oracle ([§5.5](05-architecture.md#55-type-model)). | decided 4 Dec 2026; built |
 
 ---
 
