@@ -366,6 +366,13 @@ Filters select the replicas that need attention: failing, stale or expired, requ
 - **The other routes** follow the same check. The detail, the refresh history and the snapshots of a replica the user cannot read answer `404`, as if it did not exist; an action a reader may not take answers `403`.
 - **Groups.** Members of a replica group can have different readers. A user sees the members they can read, and the names of the other members are not shown to them.
 - **Messages.** A refresh of a group reports reasons that can name a member, for example a schema mismatch of one dataset. A reader gets the reason when it concerns a member they can read. Otherwise they get only that another member of the group failed, without its name. This holds for the last-refresh column, the refresh history and the answer of *Refresh now*.
+  - **A reason is kept per member.** When a refresh refuses members (a changed schema, a refused delta, a shrink beyond `maxShrink`, a missing run dataset), each refused member has its own reason, and the run keeps the full text with every member. An admin gets the full text. A reader gets the reasons of the members they can read, and one line saying that another member of the group failed when a member they cannot read has a reason.
+  - **A failure of the whole group** (the refresh job failed, the refresh could not run or be scheduled, its result could not be applied, the run user lacks a right) has no member reasons. Its text is not written by the Server alone: it carries the job's error or an exception message, which can hold SQL, the names of other members' datasets and namespaces, the run user and the connector, and values from the source. A reader therefore gets a generic line, such as "The refresh job failed; details are shown to administrators", with the id of the run; the link to the run works for those who may open it in the execution history. The same holds for a member's reason that embeds such text.
+  - **Texts the Server builds itself** are shown to readers as they are: an interrupted refresh, a wrong mode, and the member reasons above.
+  - **Failed runs from before this rule** show the generic line to readers, because their text cannot be classified.
+  - **An API token** counts as a reader here, whatever its holder's rights.
+
+  Decided on 6 December 2026, after a check of what the reasons can contain. It is part of P3.8.
 
 The same data and actions are in REST ([§10](10-components-and-apis.md#10-components-and-apis)): `GET /replicas` returns the overview rows, and `POST /replicas/{id}/refresh`, `/purge`, `/pause` and `/resume` are the actions. The page uses only that API.
 
