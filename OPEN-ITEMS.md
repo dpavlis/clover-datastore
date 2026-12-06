@@ -1,0 +1,227 @@
+# Data Store: open items register
+
+Compiled 6 December 2026, with the build at P3.6 (database replicas; gate pending). A working file for one pass with the product owner. It is not part of the specification.
+
+**Sources.** The deviation log of the build (entries 1 to 65, read in full), the gate reports of P0, P1 and P2, the specification (§12 decisions, §13 questions, §14.16 *To settle*), and points raised in status reports that are written down nowhere else. `dev 42.2` means point 2 of deviation 42. `gate P2` means the P2 gate report.
+
+**What is not here.** Decisions already taken and built. Defects of the existing product that were found on the way and do not belong to the Data Store; they are tracked in Jira.
+
+**How to read the lists.**
+
+| List | Holds | What the pass does with it |
+|---|---|---|
+| A | Decisions waiting for the product owner | Decide |
+| B | Behaviour accepted as built that may deserve a second look | Keep, change, or document for customers |
+| C | Work put off on purpose | Confirm the phase, or drop |
+| D | What has not been tested | Plan the test, or accept the gap |
+| E | Changes the specification still needs | Write them |
+| F | Points whose state the sources did not make clear, with the build's answers of 6 December | Nothing; kept as a record |
+
+---
+
+## A. Decisions waiting
+
+### A.1 Across the whole work
+
+| # | Decision | Source | Needed before |
+|---|---|---|---|
+| A1 | D30 to D49 are still *proposed* in §12, although most are built. Confirm them as *decided*, one by one or together. The same holds for the answers to Q8, Q13 and Q23 in §13. | §12, §13, §14.1 | Release |
+| A2 | The deviations whose status is still "open" and which only ask for acceptance of what was built: 1 to 7, 9 to 19, 21, 23, 24, 30 to 33, 37, 38, 41, 42, 47 to 49. Those with a real choice are listed singly below. | dev log | Gate P3 |
+| A3 | Do P6 and P7 stay after P5, or move forward to follow P3? | §14.16 item 2 | After gate P3 |
+| A4 | The lowest Oracle version the store supports. Testing so far is on one recent free edition only. | §14.16 item 3 | Oracle declared supported |
+| A5 | SQL Server: it now runs live in the test suites but is outside the gates (D60). Does it join the gates, and is it shipped as supported or as not verified? | §14.16 item 5, dev 61 to 63 | SQL Server declared supported |
+| A6 | Priority of the platform ticket CLO-38063 (archivator and run records). | dev 36.1 | Release |
+| A24 | The P0 gate has no recorded acceptance in the gate report; only its Jira sub-task is resolved. Confirm the date (the build has 2 December 2026) so that the report gets its acceptance line. | F10 | Gate P3 |
+
+### A.2 Configuration and operation
+
+| # | Decision | Source |
+|---|---|---|
+| A7 | The worker pool always needs `datastore.jdbc.url` and `datastore.jdbc.driverClassName`, also when `datastore.datasource.type` is `JNDI` or `datamanager`. Say so in §5.7, or derive the URL for `datamanager`. | dev 6 |
+| A8 | Pool defaults: `datastore.worker.pool.maxSize` 10, owner pool fixed at 20 connections. | dev 7 |
+| A9 | Where the module's orientation file for agents lives: `.ai/modules/datastore.md` as the plan says, or under `.claude/rules/` as the product repository does. | dev 1 |
+| A10 | `datastore.run.schema` on Oracle: refuse the key at start, or document the `ANY` privileges it needs. A start check for the key on every database. | dev 54.4, §14.16 item 9 |
+| A11 | Configuration export carries shared namespaces, grants and links only with "export all". Accept, or add a Console checkbox and a REST include value in P7. | dev 17.1 |
+
+### A.3 Security and access
+
+| # | Decision | Source |
+|---|---|---|
+| A12 | The ACL rules chosen during the build: `data_store_use` for every call, derived `MANAGE` for the sandbox owner, drop namespace needs `ADMIN`, the narrowing rule and the user attributes usable in a row policy. | dev 16 |
+| A13 | A replica refresh passes secure parameter values to the child run in clear unless the library subgraph declares the parameter secure. Encrypt them for the child run always? | dev 56.2 |
+| A14 | May an API token `REPLACE` a dataset through an upload? Today it cannot: D34 caps tokens at `WRITE`, and `REPLACE` needs `MANAGE`. | dev 48.2 |
+| A15 | A database replica is not marked `INCOMPATIBLE` when only a password or another secure value of its connection changed. Accept, or include secure values in the fingerprint. | dev 65.6 |
+
+### A.4 SQL, REST and components
+
+| # | Decision | Source |
+|---|---|---|
+| A16 | A `SELECT` over `datastore.query.maxRows` is refused, not cut. The list of refused constructs (`NATURAL JOIN`, `WITH RECURSIVE`, and others per database). | dev 21.1 |
+| A17 | Length functions: add `LEN` to the SQL Server function list, as `LENGTH` was added for Oracle. `CHAR_LENGTH` is on the PostgreSQL list only and is refused on Oracle; translate it, or leave `LENGTH` as the Oracle spelling. | dev 61.1, dev 40.1, F6 |
+| A18 | REST choices made during the build: `404` against `403`, refusal of an unindexed sort above 10,000 rows, the extra error codes, every call audited. | dev 23.1 |
+| A19 | Filter spellings: `… IGNORE CASE` in the text form, `{"attribute": "user.name"}` in JSON, the key appended to every sort. | dev 18.1 |
+| A20 | REST creation of scratch namespaces (the OpenAPI model has no `kind` or `ttl`). To be decided in P7. | dev 41.2 |
+| A21 | At most 4 chunk writes of upload sessions run at once per node; more are answered `409`. | dev 49.1 |
+| A22 | A namespace with a rows or bytes quota forces every write through the core, without a lease. Pass the pending row count at commit later, so that leased writes can be checked exactly? It changes the contract between Server and worker. | dev 42.2 |
+| A23 | A data service tree is recognised the way the job queue does it, and a run dataset's metadata refusal at check time is a warning, not an error. | dev 31.1 |
+
+---
+
+## B. Accepted as built, worth a second look
+
+These work as described. Each was accepted or simply recorded. The pass decides whether one becomes work, a documented limit, or nothing.
+
+### B.1 Could surprise a user
+
+| # | Behaviour | Source |
+|---|---|---|
+| B1 | Removing a replica group member while a job tree has it pinned: the tree's next read fails with the generic "does not exist". The plan said the tree keeps reading. | dev 64.3 |
+| B2 | Every store call is refused in a local run (Designer, local execution). | dev 49 |
+| B3 | Shared namespaces cannot be created from a graph. | dev 20.2 |
+| B4 | `REFRESH_AND_WAIT` works in jobs only. Outside a job it is refused, and as a group default it acts as `USE_WITH_WARNING` there. | dev 59.5 |
+| B5 | Rollback of a replica is refused for `IN_PLACE`, for a refreshing or unloaded group, and when the schema changed. | dev 59.8, dev 64 |
+| B6 | A replica loaded before delta refresh existed has no key; its `DELTA` is refused until it is purged. Loads with duplicate keys fail. | dev 60.4 |
+| B7 | Database replicas: a NULL in a `delta.key` field at the source fails the refresh. Rows whose change column is NULL arrive only with a full refresh. Deletes are removed only by `fullReconcile`. | dev 65.8 |
+| B8 | Database replicas: a change of string length or nullability at the source is not seen as a changed result set. Recovery from `INCOMPATIBLE` is purge, then refresh. | dev 65.7 |
+| B9 | A library upgrade marks a replica group `INCOMPATIBLE` only at its next refresh, not at once. | dev 58.3 |
+| B10 | The replica refresh window uses the Server's time zone. | dev 57.4 |
+| B11 | An expired scratch namespace cannot be created again by its creator until maintenance has dropped it. | dev 41.3 |
+| B12 | In the `KEPT` state, *Extend retention* extends only the kept temporary data, not the retention of `RETAINED` datasets that follows. | dev 47.5 |
+| B13 | `TIME`, `SMALLINT` and `TINYINT` results of dataset SQL are refused. | dev 8.2 |
+| B14 | With the store switched off, the permission branch `data_store_*` and the maintenance task type are still shown. A malformed REST body answers `400`, not `503`. | dev 17.2, 24.3, 25.2 |
+| B15 | An unknown value of the job's keep switch counts as `NEVER`; the warning goes to the Server log, not the job log. | dev 37.4 |
+
+### B.2 Differences between the databases
+
+| # | Behaviour | Source |
+|---|---|---|
+| B16 | SQL Server: a string field in a key or index is `NVARCHAR(450)`. Longer values are refused. A key of several string fields is limited to 850 characters together. Removing the key leaves the column bounded. | dev 62 |
+| B17 | SQL Server: "a" and "a " (trailing space) are the same key. PostgreSQL and Oracle keep them apart. | dev 63.1 |
+| B18 | SQL Server: the store does not start unless snapshot isolation or read committed snapshot is on for its database. Checked at start only. | dev 63.4 |
+| B19 | Sorting is by code point on SQL Server and Oracle, and by the database collation on PostgreSQL. | dev 63.3 |
+| B20 | The SQL function lists differ. SQL Server has only `CONCAT` and `LOG10` beyond the portable set and cannot parse `DATEADD`, `DATEDIFF`, `DATEPART`. Oracle has no `LEFT`, `RIGHT`, `REPEAT`, `SPLIT_PART`, `LOG10`. | dev 21.2, 40.2 |
+| B21 | Oracle: an `INSERT` that meets another transaction's uncommitted key waits without a bound. See C2. | dev 43.1 |
+| B22 | Row-lock waits on keyed writes are bounded by `datastore.query.timeout` on PostgreSQL and by `datastore.lockTimeout` on Oracle. | dev 43.3 |
+| B23 | Oracle: a run schema of another user counts 0 towards the licence size and the kept-bytes budget. LOBs are not counted in the kept-bytes budget. | dev 35, 37.3, 39.2 |
+| B24 | Oracle bulk load is a JDBC batch, not direct path. | dev 19.3, 53.2 |
+
+### B.3 Limits of the current design
+
+| # | Behaviour | Source |
+|---|---|---|
+| B44 | SQL Server: widening an indexed column that is not a string (integer to long, a decimal) fails; the database refuses the change while the index exists. | dev 22.3, F5 |
+| B25 | Index changes block writers. `CREATE INDEX CONCURRENTLY` on PostgreSQL was offered and not taken. | dev 22.2 |
+| B26 | Reads through REST `/records` hold no lease, so a concurrent drop or alter does not wait for them. | dev 23.2 |
+| B27 | The REST rate limiter counts in memory per node, not across a cluster. | dev 23.3 |
+| B28 | An API token never reaches `MANAGE`: it cannot create namespaces or datasets. A key in a URL cannot contain `/`. | dev 23.4 |
+| B29 | Upload sessions: no quota applies, chunk retries are not idempotent, and a session left `COMMITTING` by a crashed node is dropped only after `datastore.rest.uploadTtl`. | dev 48.3 to 48.5, 49.2 |
+| B30 | Publish into a shared namespace is not checked against quotas, and its copy has no statement timeout. | dev 42.4, 38.2 |
+| B31 | Row counts in the *Data* tab and for a rows quota are an exact `COUNT(*)`, which can be slow on large tables. `row_count_estimate` is not maintained. | dev 42.3, 47.4, 24.4 |
+| B32 | Retention deletes rows in no order and does not update the row estimate. | dev 24.4 |
+| B33 | After a worker or node crash a tree's tables are released after about 90 seconds (three heartbeats plus a sweep). No target was set. | dev 34.4, gate P2 |
+| B34 | Force release of a run namespace and publish after the run exist as service methods only. No REST route, no button for publish. | dev 34.5, 38.3 |
+| B35 | The store part of a configuration import is applied last and is not rolled back if the Server's transaction fails later. A replica schedule is skipped on import when the target has no such group. | dev 17.3, 57.3 |
+| B36 | A replica group with secure parameters gets a new identity when the master password changes. Without a master password a secure parameter is refused. | dev 55.5 |
+| B37 | Purge of a replica group drops members one by one. A purged group that still has a schedule is loaded again by it. | dev 59.7 |
+| B38 | `byte_count` of a replica snapshot is not computed. | dev 56.3 |
+| B39 | Tables created while the tablespace fallback was active stay in default storage. The catalog does not record a table's tablespace. On SQL Server the start check only verifies that the filegroup exists. | dev 54.2, 54.3 |
+| B40 | Field string length is stored in the schema but sets the column type only for SQL Server key and index fields. | dev 13.2, 62 |
+| B41 | `allowSchemaUpgrade` adds nullable fields only; D49 also allows fields with a default. | dev 19.2 |
+| B42 | The storage limit is checked at write start and before each commit, not for `DELETE`. | dev 19.4 |
+| B43 | The cause of a namespace left `KEPT` after a failed refresh was never proven. A recovery step now releases it. | dev 60.5 |
+
+---
+
+## C. Put off on purpose
+
+| # | Work | Planned for | Source |
+|---|---|---|---|
+| C1 | Guard against overlapping maintenance runs (D61). Marked in the code. | Before release | dev 50, §14.16 item 6 |
+| C2 | A bound for the Oracle `INSERT` that waits on an uncommitted key (D57). Options: lock the table first, or a watchdog that aborts the connection. | Oracle declared supported | dev 43.1, §14.16 item 7 |
+| C3 | Replica permissions, the licence count `maxDataStoreReplicas`. | P3.7 | dev 55.4 |
+| C4 | Read access of the run user to the connection's sandbox for database replicas. "Library configuration changed" as a reason for a full refresh. | P3.7 | dev 65.4, 60.3 |
+| C5 | REST for replicas, including the refresh history and the list of discarded ports for `JOB` groups. | P3.8 | dev 59.2, 64.2 |
+| C6 | Xero as the second connector. The demo company allows 1,000 calls a day (see E4). | P3.10, gates P3 and P4 | §14.16 item 1 |
+| C7 | Resolving `${…}` in identity and projection values; how a `.wsrc` stores a `latest` reference. | P4 | dev 55.2, 55.3 |
+| C8 | Rules 2 and 4 of §8.7. A catalog of delta batches, so that they are kept by age. | P5 | dev 59.4, 60.2 |
+| C9 | The *Data* tab as a web component in place of the JSF tab. The build flag `-PbranchId=master` falls away then. | P7 | dev 47.2, 2.2 |
+| C10 | CTL functions `storeAsOf` and `storeState` for replicas (they return null and `ACTIVE`). | No phase named | dev 59.3 |
+| C11 | REST `Prefer: respond-async`. | No phase named | dev 23.5 |
+| C12 | Designer: a description for the job key `datastore_keep_namespace`; the execution-properties documentation. | No phase named | dev 37.2 |
+| C13 | The two store task types have no icon, and `datastore_maintenance` has no detail page. | A GUI package | dev 57.2 |
+| C14 | Oracle direct-path load, `NOLOGGING` and parallel DML: only if a profile on an Enterprise database shows a gain. | No phase named | dev 53.2, 34.3 |
+| C16 | Four SQL compiler items left over from P0 and never built: boolean results in the select list on Oracle and SQL Server, binary literals, `SUM` of integers overflowing on SQL Server, and the review of implicit casts that can block an index. No deviation entry tracks them. | No phase named | gate P0, F8 |
+| C15 | The throughput benchmark script still targets the P0 graphs and needs four changes to run again. | No phase named | gate P1 |
+
+---
+
+## D. Not tested
+
+### D.1 Current phase
+
+| # | Gap | Source |
+|---|---|---|
+| D1 | P3.6 gate on the plain WAR, PostgreSQL and Oracle: running, not reported. The Oracle run needs the Oracle driver available to the engine on the test Server. | dev 65.1 |
+| D2 | Database replica whose connection file holds `${…}` references. | report 6 Dec |
+| D3 | Column lookup on the Server for a database replica: covered only by the gate test of D1. | report 6 Dec |
+| D4 | A database replica on the obfuscated WAR. Column types are found by reflection, so obfuscation can break it. | dev 65.2 |
+| D5 | The delta bound in UTC with Server and worker in different time zones: being built. | dev 65.5 |
+| D6 | The replica gate tests were not run again after the rollback refusal was added in P3.5; the live suites cover it. | report 6 Dec |
+| D7 | The P3 work on a cluster. The last cluster runs were at the P2 gate; every P3 run used a single node, and no cluster test covers replicas. | F12 |
+
+### D.2 Standing gaps
+
+| # | Gap | Source |
+|---|---|---|
+| D8 | A tablespace other than the default on PostgreSQL and Oracle. Only SQL Server ran with a real second filegroup. | dev 54.1, §14.16 item 8 |
+| D9 | `datastore.run.schema` pointing at another user's schema on Oracle: never run. | dev 54.5 |
+| D10 | The Selenium test of the *Data* tab is written and has never run (no browser on the test setup). The tab's buttons were never clicked; their service methods are tested. | dev 47.6, gate P2, §14.16 item 4 |
+| D11 | The Data Manager integration suite has not run since the P1 gate (3 December). The code it covers has not changed since. | gates P1, P2, F11 |
+| D12 | Licence limits and refusals on a deployed Server. Every deployment so far had a licence without limits; refusals are unit-tested. | gates P0, P1 |
+| D13 | The Designer was compiled, never run against the store. | gates P0, P1 |
+| D14 | Oracle as the Server's system database. In every Oracle run the system database was PostgreSQL. | gate P2 |
+| D15 | SQL Server: never deployed as a Server's store database; the gate tests on the plain WAR have not run on it. A run with read committed snapshot only (snapshot isolation off) is missing. | dev 63.5, 64.5 |
+| D16 | Maintenance at its default interval of 5 minutes. The gate tests use their own schedule of 3 to 5 seconds. | gate P2 |
+| D17 | Throughput figures: measured with core and worker on one machine, and the Oracle figures on a free edition on a remote host. The SQL Server figures were measured in process and are not comparable. | gates P0, dev 53.3, 61.3 |
+| D19 | Recovery of an interrupted swap while a lock is held has no test on any database. | dev 43, F9 |
+| D20 | No test shows that a slow dataset SQL statement is cancelled by `datastore.query.timeout`; only the setting of the timeout is asserted. | F3 |
+| D18 | 37 unit tests in the touched modules fail on master as well and were left as they are. The Server's unit suite skipped 25 tests at P2 against 18 before; the reason is not recorded. | gates P0 to P2 |
+
+---
+
+## E. Specification changes owed
+
+The specification was brought in step with the build through P2 (deviations 1 to 53) and holds D62 (deviation 54). That sync was not checked again entry by entry for this register.
+
+| # | Change | Source |
+|---|---|---|
+| E1 | §8.2 to §8.5: replica definition and identity as built. Secure values in the identity, `latest`, the capability check at install. | dev 55.1 |
+| E2 | §8.4: the replica subgraph's contract (`REPLICA_MODE`, `REPLICA_STATE`, `REPLICA_LAST_REFRESH`, `replicaResult`, `replicaState`); schedules, the pending queue and its limits, window and retry rules; the library version named at refresh start. | dev 56.1, 57.1, 58.1 |
+| E3 | §8.6, §8.7, §8.10: the consumer contract (`maxStaleness`, `onStale`, `waitTimeout`), group pinning, rollback, purge, snapshot retention. Delta refresh: the mode decision and its reason, the reconcile schedule, `delta.key` as the dataset key, `COPY_AND_SWAP` and `IN_PLACE`, five tables per delta snapshot. | dev 59.1, 60.1 |
+| E4 | §8.12: the Xero daily limit is 1,000 calls for the demo company, not 5,000. The app is a web app with a refresh token. | report 5 Dec |
+| E5 | §8.13: replica groups as built. Adding and removing members, changing settings, retention for the whole group, one statement reads one snapshot, the removed-member behaviour (B1). | dev 64.1 |
+| E6 | §8.11: database replicas as built. `delta.changeColumn` and `delta.overlap` are source parameters (the spec has them under `refresh.delta`), what counts as a changed result set, the check before each refresh, catalog patch 0015, the decisions on schema reading, change-column types and connection parameters. | dev 65.3 |
+| E7 | SQL Server, in §5 and §12 (D60): bounded strings in keys and indexes, binary collation, snapshot reads and the start check, the tablespace key verified with a second filegroup. §5.5 still says SQL Server was not run live. | dev 61 to 63 |
+| E8 | §12: D58 has no day in its date. D57 names PostgreSQL and Oracle only; the bounded waits now run on SQL Server too. | §12, F9 |
+| E9 | §14: the plan for P3 against what was built (package order, P3.5 and P3.6 additions), and §14.16 items 1 and 5, which have moved on. | §14 |
+
+---
+
+## F. Cleared up on 6 December
+
+The build answered these from the code and tests as they are. Points that stay open have moved to the lists above.
+
+| # | Point | Answer | Now |
+|---|---|---|---|
+| F1 | Field defaults on write; the description of a job-created dataset (dev 14) | Done and tested. | Closed |
+| F2 | System columns in dataset SQL (dev 18) | Done: left out of `*`, readable and filterable when named. | Closed |
+| F3 | `datastore.query.timeout` on dataset SQL (dev 18) | Applied on the leased read, the proxied read and `INSERT … SELECT`. | Closed; test gap D20 |
+| F4 | `rowAudit` with `createIfMissing` (dev 20) | Done and tested. | Closed |
+| F5 | SQL Server: widening an indexed column (dev 22) | Not done for columns that are not strings. | B44 |
+| F6 | `CHAR_LENGTH` on Oracle (dev 40) | Not resolved: refused on Oracle. | A17 |
+| F7 | Bulk load on Oracle and SQL Server (dev 10) | Done. SQL Server uses bulk copy; Oracle uses JDBC batches of 50,000 rows and has no sink class of its own. | Closed |
+| F8 | SQL compiler items left for P1.8 | Named parameters are done. Four others were never built. | C16 |
+| F9 | Bounded lock waits on SQL Server (dev 43) | Covered by the same live tests as the other databases. | Closed; D19, E8 |
+| F10 | Acceptance of the P0 gate | Not recorded in the report. | A24 |
+| F11 | Data Manager integration suite since the P1 gate | Not run. | D11 |
+| F12 | P3 work on a cluster | Not run. | D7 |
