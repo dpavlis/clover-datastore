@@ -31,7 +31,7 @@ Compiled 6 December 2026, with the build at P3.6 (database replicas; gate pendin
 | A4 | The lowest Oracle version the store supports. Testing so far is on one recent free edition only. | §14.16 item 3 | Oracle declared supported |
 | A5 | SQL Server: it now runs live in the test suites but is outside the gates (D60). Does it join the gates, and is it shipped as supported or as not verified? | §14.16 item 5, dev 61 to 63 | SQL Server declared supported |
 | A6 | Priority of the platform ticket CLO-38063 (archivator and run records). | dev 36.1 | Release |
-| A24 | The P0 gate has no recorded acceptance in the gate report; only its Jira sub-task is resolved. Confirm the date (the build has 2 December 2026) so that the report gets its acceptance line. | F10 | Gate P3 |
+| A24 | **Closed 6 December 2026.** The P0 gate had no recorded acceptance in its report. The product owner confirmed the date, 2 December 2026; the build adds the acceptance line to the report. | F10 | — |
 
 ### A.2 Configuration and operation
 
@@ -222,6 +222,6 @@ The build answered these from the code and tests as they are. Points that stay o
 | F7 | Bulk load on Oracle and SQL Server (dev 10) | Done. SQL Server uses bulk copy; Oracle uses JDBC batches of 50,000 rows and has no sink class of its own. | Closed |
 | F8 | SQL compiler items left for P1.8 | Named parameters are done. Four others were never built. | C16 |
 | F9 | Bounded lock waits on SQL Server (dev 43) | Covered by the same live tests as the other databases. | Closed; D19, E8 |
-| F10 | Acceptance of the P0 gate | Not recorded in the report. | A24 |
+| F10 | Acceptance of the P0 gate | Not recorded in the report. Accepted on 2 December 2026, confirmed by the product owner. | Closed (A24) |
 | F11 | Data Manager integration suite since the P1 gate | Not run. | D11 |
 | F12 | P3 work on a cluster | Not run. | D7 |
