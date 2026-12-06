@@ -1,8 +1,8 @@
 # Data Store: open items register
 
-Compiled 6 December 2026, with the build at P3.6 (database replicas; gate pending). A working file for one pass with the product owner. It is not part of the specification.
+Compiled 6 December 2026, with the build at P3.6 (database replicas; gate pending). Deviations 67 to 74 were added later the same day, with P3.7 (replica security) built and its gate rerun pending. A working file for one pass with the product owner. It is not part of the specification.
 
-**Sources.** The deviation log of the build (entries 1 to 65, read in full), the gate reports of P0, P1 and P2, the specification (§12 decisions, §13 questions, §14.16 *To settle*), and points raised in status reports that are written down nowhere else. `dev 42.2` means point 2 of deviation 42. `gate P2` means the P2 gate report.
+**Sources.** The deviation log of the build (entries 1 to 65 read in full, 67 to 74 added on 6 December), the gate reports of P0, P1 and P2, the specification (§12 decisions, §13 questions, §14.16 *To settle*), and points raised in status reports that are written down nowhere else. `dev 42.2` means point 2 of deviation 42. `gate P2` means the P2 gate report.
 
 **What is not here.** Decisions already taken and built. Defects of the existing product that were found on the way and do not belong to the Data Store; they are tracked in Jira.
 
@@ -31,6 +31,8 @@ Compiled 6 December 2026, with the build at P3.6 (database replicas; gate pendin
 | A4 | The lowest Oracle version the store supports. Testing so far is on one recent free edition only. | §14.16 item 3 | Oracle declared supported |
 | A5 | SQL Server: it now runs live in the test suites but is outside the gates (D60). Does it join the gates, and is it shipped as supported or as not verified? | §14.16 item 5, dev 61 to 63 | SQL Server declared supported |
 | A6 | Priority of the platform ticket CLO-38063 (archivator and run records). | dev 36.1 | Release |
+| A25 | A replica group marked `INCOMPATIBLE` is served again from its old snapshot as soon as its rebuild starts, because the group then becomes `REFRESHING`. §8.3 says an `INCOMPATIBLE` replica is not served. This holds for every reason: changed schema, changed library configuration, uninstalled library. It has been so since P3.2. The build proposes to refuse reads of a `REFRESHING` group whose running refresh was forced by an `INCOMPATIBLE` reason. Open. | dev 73 | Gate P3 |
+| A26 | Two first replica definitions on an empty catalog can both pass the licence limit `maxDataStoreReplicas`, as there is no group row to lock yet. The build proposes to lock a catalog row for the first definition. Open. | dev 73 | Gate P3 |
 | A24 | **Closed 6 December 2026.** The P0 gate had no recorded acceptance in its report. The product owner confirmed the date, 2 December 2026; the build adds the acceptance line to the report. | F10 | — |
 
 ### A.2 Configuration and operation
@@ -50,7 +52,8 @@ Compiled 6 December 2026, with the build at P3.6 (database replicas; gate pendin
 | A12 | The ACL rules chosen during the build: `data_store_use` for every call, derived `MANAGE` for the sandbox owner, drop namespace needs `ADMIN`, the narrowing rule and the user attributes usable in a row policy. | dev 16 |
 | A13 | A replica refresh passes secure parameter values to the child run in clear unless the library subgraph declares the parameter secure. Encrypt them for the child run always? | dev 56.2 |
 | A14 | May an API token `REPLACE` a dataset through an upload? Today it cannot: D34 caps tokens at `WRITE`, and `REPLACE` needs `MANAGE`. | dev 48.2 |
-| A15 | A database replica is not marked `INCOMPATIBLE` when only a password or another secure value of its connection changed. Accept, or include secure values in the fingerprint. | dev 65.6 |
+| A15 | A database replica is not marked `INCOMPATIBLE` when only a password or another secure value of its connection changed. Accept, or include secure values in the fingerprint. The fingerprint of a library's configuration, built in P3.7, does include secure values, as keyed hashes; the two now differ. | dev 65.6, dev 69 |
+| A27 | Rules added in P3.7 that the plan did not name. Only a Data Store admin may make another user the account a replica group refreshes as; otherwise a holder of `MANAGE` could run refreshes as any user. Adding a member needs `MANAGE` on every existing member, not only on the target namespace. The creator of a `REPLICA` namespace gets an explicit `ADMIN` grant, as for other namespaces. Confirm. | dev 70 to 72 |
 
 ### A.4 SQL, REST and components
 
@@ -86,6 +89,8 @@ These work as described. Each was accepted or simply recorded. The pass decides 
 | B46 | Database replicas: with `delta.changeColumnType=WALL_CLOCK` the store requires `delta.overlap` of at least one hour (`PT1H`), so every refresh reads the last hour of changes again and merges them by key. The reason: the Server reads the highest change-column value through its web-service JDBC layer, which reads timestamps in the time zone of the JVM holding the connection. A value inside the hour that the spring clock change skips in that zone comes back one hour late; the overlap covers exactly that. A Server running in UTC has no such hour. The value is cut downwards to milliseconds. The alternatives, a zone-free read in the web-service JDBC layer or a read through JDBC escape functions, were not taken (product owner, 6 December 2026). | reports 6 Dec, dev 65 |
 | B8 | Database replicas: a change of string length or nullability at the source is not seen as a changed result set. Recovery from `INCOMPATIBLE` is purge, then refresh. | dev 65.7 |
 | B9 | A library upgrade marks a replica group `INCOMPATIBLE` only at its next refresh, not at once. | dev 58.3 |
+| B47 | Default readers of a connector replica: grants only add access. A dataset grant cannot take `READ` away from a user who may run the connector (member of an execute group, with execute on the library's sandbox); read groups of the connector give nothing. Such a reader finds the dataset but does not see its namespace in listings. The listing is to be looked at again in P3.8 and P3.9. | dev 68 |
+| B48 | A connector that works with the caller's own credentials is refused as a replica source only when its `library.json` says `replicable: false`. The Server cannot tell a per-user OAuth2 connection apart, so a connector without the flag is not caught. | report 6 Dec (P3.7, decision C) |
 | B10 | The replica refresh window uses the Server's time zone. | dev 57.4 |
 | B11 | An expired scratch namespace cannot be created again by its creator until maintenance has dropped it. | dev 41.3 |
 | B12 | In the `KEPT` state, *Extend retention* extends only the kept temporary data, not the retention of `RETAINED` datasets that follows. | dev 47.5 |
@@ -140,8 +145,8 @@ These work as described. Each was accepted or simply recorded. The pass decides 
 |---|---|---|---|
 | C1 | Guard against overlapping maintenance runs (D61). Marked in the code. | Before release | dev 50, §14.16 item 6 |
 | C2 | A bound for the Oracle `INSERT` that waits on an uncommitted key (D57). Options: lock the table first, or a watchdog that aborts the connection. | Oracle declared supported | dev 43.1, §14.16 item 7 |
-| C3 | Replica permissions, the licence count `maxDataStoreReplicas`. | P3.7 | dev 55.4 |
-| C4 | Read access of the run user to the connection's sandbox for database replicas. "Library configuration changed" as a reason for a full refresh. | P3.7 | dev 65.4, 60.3 |
+| C3 | Replica permissions, the licence count `maxDataStoreReplicas`. Built in P3.7 on 6 December; see D23 for the gate. | P3.7 | dev 55.4, 68 to 72 |
+| C4 | Read access of the run user to the connection's sandbox for database replicas. "Library configuration changed" as a reason for a full refresh. Built in P3.7 on 6 December; see D23 for the gate. | P3.7 | dev 65.4, 60.3, 69 |
 | C5 | REST for replicas, including the refresh history and the list of discarded ports for `JOB` groups. | P3.8 | dev 59.2, 64.2 |
 | C6 | Xero as the second connector. The demo company allows 1,000 calls a day (see E4). | P3.10, gates P3 and P4 | §14.16 item 1 |
 | C7 | Resolving `${…}` in identity and projection values; how a `.wsrc` stores a `latest` reference. | P4 | dev 55.2, 55.3 |
@@ -152,9 +157,10 @@ These work as described. Each was accepted or simply recorded. The pass decides 
 | C12 | Designer: a description for the job key `datastore_keep_namespace`; the execution-properties documentation. | No phase named | dev 37.2 |
 | C13 | The two store task types have no icon, and `datastore_maintenance` has no detail page. | A GUI package | dev 57.2 |
 | C14 | Oracle direct-path load, `NOLOGGING` and parallel DML: only if a profile on an Enterprise database shows a gain. | No phase named | dev 53.2, 34.3 |
-| C16 | Four SQL compiler items left over from P0 and never built: boolean results in the select list on Oracle and SQL Server, binary literals, `SUM` of integers overflowing on SQL Server, and the review of implicit casts that can block an index. No deviation entry tracks them. | No phase named | gate P0, F8 |
+| C16 | Four SQL compiler items left over from P0 and never built: boolean results in the select list on Oracle and SQL Server, binary literals, `SUM` of integers overflowing on SQL Server, and the review of implicit casts that can block an index. Tracked by deviation 66. | No phase named | gate P0, F8, dev 66 |
 | C17 | Own handling of timestamp change columns for further source databases whose types depend on the session's time zone, where the wall-clock opt-in (B45) is not enough. Snowflake `TIMESTAMP_LTZ` is the first candidate. | When a customer needs it | reports 6 Dec |
 | C15 | The throughput benchmark script still targets the P0 graphs and needs four changes to run again. | No phase named | gate P1 |
+| C18 | Hold replica refreshes back until the Server can run jobs. A schedule that fires while the Server is still starting fails its refresh and leaves an exception in the Server log; the retry recovers, so only the log is affected. Open. | No phase named | dev 67 |
 
 ---
 
@@ -173,6 +179,7 @@ These work as described. Each was accepted or simply recorded. The pass decides 
 | D21 | The wall-clock opt-in for timestamp change columns (B45) can be tested only by forcing its path against PostgreSQL. No Snowflake, SAP HANA or DB2 source is available for testing, and it is not known which of their drivers accept the JDBC timestamp escape the bound is written with. | reports 6 Dec |
 | D6 | The replica gate tests were not run again after the rollback refusal was added in P3.5; the live suites cover it. | report 6 Dec |
 | D7 | The P3 work on a cluster. The last cluster runs were at the P2 gate; every P3 run used a single node, and no cluster test covers replicas. | F12 |
+| D23 | P3.7 gate on the plain WAR, PostgreSQL and Oracle. The first run passed 37 of 38 tests on both; the one failure was in the setup of the new security test, not in the product. The rerun with the corrected test had not reported when this was written. | report 6 Dec |
 
 ### D.2 Standing gaps
 
@@ -210,6 +217,7 @@ The specification was brought in step with the build through P2 (deviations 1 to
 | E7 | SQL Server, in §5 and §12 (D60): bounded strings in keys and indexes, binary collation, snapshot reads and the start check, the tablespace key verified with a second filegroup. §5.5 still says SQL Server was not run live. | dev 61 to 63 |
 | E8 | §12: D58 has no day in its date. D57 names PostgreSQL and Oracle only; the bounded waits now run on SQL Server too. | §12, F9 |
 | E9 | §14: the plan for P3 against what was built (package order, P3.5 and P3.6 additions), and §14.16 items 1 and 5, which have moved on. | §14 |
+| E11 | §8.3 and §8.8: replica security as built in P3.7. Default readers worked out at each access check (B47), `MANAGE` for every change and `READ` for a refresh, the checks of the run user, the `replicable` flag in `library.json` (B48), the licence limit counted per replica, the configuration fingerprint and what it leaves out, an uninstalled library marking its replicas `INCOMPATIBLE`, and the added rules of A27. §8.10: `pause` and `resume` as service methods. | dev 68 to 72, 74 |
 
 ---
 
