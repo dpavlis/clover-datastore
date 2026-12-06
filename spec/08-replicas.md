@@ -317,9 +317,11 @@ In `REFRESH_FAILED` the previous snapshot is still served. A failed refresh make
 
 ## 8.10 Management in the Server Console (D41)
 
-**D41 (proposed, [issue #2](https://github.com/dpavlis/clover-datastore/issues/2)). The Server Console gets a Replicas page.** It is the one place where an administrator sees which replicas are configured, which of them hold data, and how healthy each is.
+**D41 (decided 6 December 2026, [issue #2](https://github.com/dpavlis/clover-datastore/issues/2)). The Server Console gets a Replicas page.** It is the one place where an administrator sees which replicas are configured, which of them hold data, and how healthy each is.
 
-**Where.** A *Replicas* entry in the Server Console menu, in the Data Store section, shown to holders of `data_store_admin`. It is part of the embedded `data-store` web app ([§5.1](05-architecture.md#51-placement-in-the-codebase)), built like the existing *Data Sets* page. Holders of `READ` on a replica see that replica read-only, with *Refresh now* only.
+**Where.** A *Replicas* entry in the Server Console menu, in the Data Store section, shown to holders of `data_store_admin`. It is part of the embedded `data-store` web app ([§5.1](05-architecture.md#51-placement-in-the-codebase)), built like the existing *Data Sets* page: a Vue page that uses only the store's REST API. Holders of `READ` on a replica see that replica read-only, with *Refresh now* only.
+
+The Replicas page is built in P3 (package P3.9) and is the first page of the `data-store` web app, so P3.9 also creates the app and the *Data Store* section of the menu. The catalog browser and the API tokens page join it in P7 ([§10.6](10-components-and-apis.md#106-server-console-data-store-pages)).
 
 **Overview: one row per configured replica**
 
@@ -346,7 +348,7 @@ Filters select the replicas that need attention: failing, stale or expired, requ
 | Roll back | Re-points to an earlier snapshot ([§8.7](#87-retention)). Not offered for an `IN_PLACE` replica (D35). | Admin |
 | Edit | Schedule, window, freshness, retention, validation, substitution (D37) and readers | Admin |
 | Delete | Purges the data and removes the definition | Admin |
-| Approve / reject | For a `REQUESTED` replica (D16) | Admin |
+| Approve / reject | For a `REQUESTED` replica (D16). Added in P4 with the Wrangler requests; in P3 a replica is created by an admin and no replica is `REQUESTED`. | Admin |
 
 **Detail of one replica.** The refresh history (time, kind, rows added, changed and deleted, duration, validation result, run link), the retained snapshots with their sizes and pins, the consumers, and the capability's `info` text, which tells the admin how this connector detects changes.
 

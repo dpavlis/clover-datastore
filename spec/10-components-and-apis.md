@@ -254,7 +254,35 @@ Phase P6. The tools give an AI assistant the same access a REST client has, as t
 
 Phase P7. A *Data Store* entry in the Server Console menu, beside *Data Sets*, shown to holders of `data_store_use`. It is the embedded `data-store` web app that already holds the Replicas page ([§8.10](08-replicas.md#810-management-in-the-server-console-d41)). The design review proposed more than this; what is listed here is the first version.
 
-**Catalog browser.** On the left, namespaces grouped by kind: *Shared*, *Replicas*, *Scratch*, *Runs with kept data*. A user sees the namespaces they have `READ` on; a `data_store_admin` sees all. On the right, the datasets of the selected namespace (name, description, rows, size, schema version, last write), or one dataset in tabs:
+**The menu.** The *Data Store* section of the Console menu has three entries. All three are Vue pages of the one web app, built like the newer pages of the Console.
+
+| Entry | Page | Shown to | Phase |
+|---|---|---|---|
+| *Data Store* | The catalog browser | `data_store_use` | P7 |
+| *Replicas* | The Replicas page ([§8.10](08-replicas.md#810-management-in-the-server-console-d41)) | `data_store_admin` | P3 |
+| *API tokens* | The API tokens page | `data_store_use` | P7 |
+
+The store has one more view, outside this section: the *Data* tab of a run in the execution history ([§7.13](07-run-namespaces.md#713-visibility-in-the-execution-history)).
+
+**Catalog browser.** On the left, namespaces grouped by kind: *Shared*, *Replicas*, *Scratch*, *Runs with kept data*. A user sees the namespaces they have `READ` on; a `data_store_admin` sees all. On the right, the datasets of the selected namespace (name, description, rows, size, schema version, last write), or one dataset in tabs.
+
+The arrangement, as an illustration only; the visual design follows the Console's component library and is not fixed here:
+
+```
+┌ Namespaces ───────────┬ sales (shared) ───────────────────────────────────┐
+│ Shared                │ Dataset     Description   Rows    Size   Last write│
+│   sales               │ customers   …             1.2M    310MB  today     │
+│   finance             │ orders      …             8.4M    2.1GB  today     │
+│ Replicas              ├───────────────────────────────────────────────────┤
+│   xero                │ customers:  [Data] [Schema] [Access] [Storage]     │
+│ Scratch               │  the grid of the Data tab, read-only               │
+│   tmp_4711            │                                                    │
+│ Runs with kept data   │                                                    │
+│   run 98231           │                                                    │
+└───────────────────────┴────────────────────────────────────────────────────┘
+```
+
+The tabs of one dataset:
 
 | Tab | Content | Shown to |
 |---|---|---|

@@ -25,7 +25,7 @@ Compiled 6 December 2026, with the build at P3.6 (database replicas; gate pendin
 
 | # | Decision | Source | Needed before |
 |---|---|---|---|
-| A1 | D30 to D49 are still *proposed* in §12, although most are built. Confirm them as *decided*, one by one or together. The same holds for the answers to Q8, Q13 and Q23 in §13. | §12, §13, §14.1 | Release |
+| A1 | D30 to D49 are still *proposed* in §12, although most are built. Confirm them as *decided*, one by one or together. D41 (the Replicas page) was decided on 6 December 2026. The same holds for the answers to Q8, Q13 and Q23 in §13. | §12, §13, §14.1 | Release |
 | A2 | The deviations whose status is still "open" and which only ask for acceptance of what was built: 1 to 7, 9 to 19, 21, 23, 24, 30 to 33, 37, 38, 41, 42, 47 to 49. Those with a real choice are listed singly below. | dev log | Gate P3 |
 | A3 | **Closed 6 December 2026.** After P3 come P7, then P8 if asked for, then P4 and P5; P6 at any point after P3 when asked for. Written into §11 and §14.1. | §14.16 item 2 | — |
 | A4 | The lowest Oracle version the store supports. Testing so far is on one recent free edition only. | §14.16 item 3 | Oracle declared supported |
