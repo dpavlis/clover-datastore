@@ -82,6 +82,7 @@ These work as described. Each was accepted or simply recorded. The pass decides 
 | B5 | Rollback of a replica is refused for `IN_PLACE`, for a refreshing or unloaded group, and when the schema changed. | dev 59.8, dev 64 |
 | B6 | A replica loaded before delta refresh existed has no key; its `DELTA` is refused until it is purged. Loads with duplicate keys fail. | dev 60.4 |
 | B7 | Database replicas: a NULL in a `delta.key` field at the source fails the refresh. Rows whose change column is NULL arrive only with a full refresh. Deletes are removed only by `fullReconcile`. | dev 65.8 |
+| B45 | Database replicas: a delta by a date or timestamp change column works only where the store knows how the source database handles timestamps: PostgreSQL, Oracle and SQL Server, and MySQL and MariaDB (built, not yet run against a real server, see D22). On any other source (Snowflake, SAP HANA, DB2 and the rest) such a change column is refused at definition. Integer change columns and full refresh work on every source. An opt-in per replica, by which the admin declares that the column holds wall-clock values, is being built in P3.6; zone-aware and session-dependent types stay refused even with it. | reports 6 Dec, dev 65 |
 | B8 | Database replicas: a change of string length or nullability at the source is not seen as a changed result set. Recovery from `INCOMPATIBLE` is purge, then refresh. | dev 65.7 |
 | B9 | A library upgrade marks a replica group `INCOMPATIBLE` only at its next refresh, not at once. | dev 58.3 |
 | B10 | The replica refresh window uses the Server's time zone. | dev 57.4 |
@@ -151,6 +152,7 @@ These work as described. Each was accepted or simply recorded. The pass decides 
 | C13 | The two store task types have no icon, and `datastore_maintenance` has no detail page. | A GUI package | dev 57.2 |
 | C14 | Oracle direct-path load, `NOLOGGING` and parallel DML: only if a profile on an Enterprise database shows a gain. | No phase named | dev 53.2, 34.3 |
 | C16 | Four SQL compiler items left over from P0 and never built: boolean results in the select list on Oracle and SQL Server, binary literals, `SUM` of integers overflowing on SQL Server, and the review of implicit casts that can block an index. No deviation entry tracks them. | No phase named | gate P0, F8 |
+| C17 | Own handling of timestamp change columns for further source databases whose types depend on the session's time zone, where the wall-clock opt-in (B45) is not enough. Snowflake `TIMESTAMP_LTZ` is the first candidate. | When a customer needs it | reports 6 Dec |
 | C15 | The throughput benchmark script still targets the P0 graphs and needs four changes to run again. | No phase named | gate P1 |
 
 ---
@@ -165,7 +167,9 @@ These work as described. Each was accepted or simply recorded. The pass decides 
 | D2 | Database replica whose connection file holds `${…}` references. | report 6 Dec |
 | D3 | Column lookup on the Server for a database replica: covered only by the gate test of D1. | report 6 Dec |
 | D4 | A database replica on the obfuscated WAR. Column types are found by reflection, so obfuscation can break it. | dev 65.2 |
-| D5 | The delta bound in UTC with Server and worker in different time zones: being built. | dev 65.5 |
+| D5 | The delta bound with Server and worker in different time zones: built on 6 December and tested on PostgreSQL, Oracle and SQL Server as sources. The gate has not run on that commit yet. | dev 65.5 |
+| D22 | MySQL and MariaDB as sources of a database replica with a date or timestamp change column: unit-tested only, no such server was available. Not verified: that the driver accepts the bound as written, that the highest value reads back correctly, and how the driver reads the columns of a query source (with default settings it may run the whole query to do so). MariaDB's own driver is not bundled. | report 6 Dec |
+| D21 | The wall-clock opt-in for timestamp change columns (B45) can be tested only by forcing its path against PostgreSQL. No Snowflake, SAP HANA or DB2 source is available for testing, and it is not known which of their drivers accept the JDBC timestamp escape the bound is written with. | reports 6 Dec |
 | D6 | The replica gate tests were not run again after the rollback refusal was added in P3.5; the live suites cover it. | report 6 Dec |
 | D7 | The P3 work on a cluster. The last cluster runs were at the P2 gate; every P3 run used a single node, and no cluster test covers replicas. | F12 |
 
@@ -200,6 +204,7 @@ The specification was brought in step with the build through P2 (deviations 1 to
 | E3 | §8.6, §8.7, §8.10: the consumer contract (`maxStaleness`, `onStale`, `waitTimeout`), group pinning, rollback, purge, snapshot retention. Delta refresh: the mode decision and its reason, the reconcile schedule, `delta.key` as the dataset key, `COPY_AND_SWAP` and `IN_PLACE`, five tables per delta snapshot. | dev 59.1, 60.1 |
 | E4 | §8.12: the Xero daily limit is 1,000 calls for the demo company, not 5,000. The app is a web app with a refresh token. | report 5 Dec |
 | E5 | §8.13: replica groups as built. Adding and removing members, changing settings, retention for the whole group, one statement reads one snapshot, the removed-member behaviour (B1). | dev 64.1 |
+| E10 | §8.11: the delta bound. It is read at the source without a time zone; which source databases have their own handling; the wall-clock opt-in and its parameter; what stays refused (B45). | reports 6 Dec |
 | E6 | §8.11: database replicas as built. `delta.changeColumn` and `delta.overlap` are source parameters (the spec has them under `refresh.delta`), what counts as a changed result set, the check before each refresh, catalog patch 0015, the decisions on schema reading, change-column types and connection parameters. | dev 65.3 |
 | E7 | SQL Server, in §5 and §12 (D60): bounded strings in keys and indexes, binary collation, snapshot reads and the start check, the tablespace key verified with a second filegroup. §5.5 still says SQL Server was not run live. | dev 61 to 63 |
 | E8 | §12: D58 has no day in its date. D57 names PostgreSQL and Oracle only; the bounded waits now run on SQL Server too. | §12, F9 |
