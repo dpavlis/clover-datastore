@@ -319,7 +319,7 @@ In `REFRESH_FAILED` the previous snapshot is still served. A failed refresh make
 
 **D41 (decided 6 December 2026, [issue #2](https://github.com/dpavlis/clover-datastore/issues/2)). The Server Console gets a Replicas page.** It is the one place where an administrator sees which replicas are configured, which of them hold data, and how healthy each is.
 
-**Where.** A *Replicas* entry in the Server Console menu, in the Data Store section, shown to holders of `data_store_admin`. It is part of the embedded `data-store` web app ([§5.1](05-architecture.md#51-placement-in-the-codebase)), built like the existing *Data Sets* page: a Vue page that uses only the store's REST API. Holders of `READ` on a replica see that replica read-only, with *Refresh now* only.
+**Where.** A *Replicas* entry in the Server Console menu, in the Data Store section, shown to holders of `data_store_use`. It is part of the embedded `data-store` web app ([§5.1](05-architecture.md#51-placement-in-the-codebase)), built like the existing *Data Sets* page: a Vue page that uses only the store's REST API. A `data_store_admin` sees every replica. Any other user sees the replicas they can read, read-only, with *Refresh now* only (see *What a reader sees* below).
 
 The Replicas page is built in P3 (package P3.9) and is the first page of the `data-store` web app, so P3.9 also creates the app and the *Data Store* section of the menu. The catalog browser and the API tokens page join it in P7 ([§10.6](10-components-and-apis.md#106-server-console-data-store-pages)).
 
@@ -351,6 +351,13 @@ Filters select the replicas that need attention: failing, stale or expired, requ
 | Approve / reject | For a `REQUESTED` replica (D16). Added in P4 with the Wrangler requests; in P3 a replica is created by an admin and no replica is `REQUESTED`. | Admin |
 
 **Detail of one replica.** The refresh history (time, kind, rows added, changed and deleted, duration, validation result, run link), the retained snapshots with their sizes and pins, the consumers, and the capability's `info` text, which tells the admin how this connector detects changes.
+
+**What a reader sees** (*decided* 6 December 2026). The page lists only the replicas the user can read ([§8.8](#88-security)): by an explicit grant, or as a default reader of the connector or of the database connection. A user who can read none gets an empty page that says so; the menu entry does not depend on it.
+
+- **The filter is applied by the Server**, in `GET /replicas`, before paging. The number of replicas is bounded by the licence, so the Server reads the list and filters it in memory. The default-reader check is worked out once per library for a request, not once per replica.
+- **A reader's row** holds the replica's name and state, last updated, time until obsolete, last and next refresh, rows and size. It leaves out what only an admin sees: the data source's parameters, *Used by* and the consumers, and the storage held by retained snapshots. The only action is *Refresh now*, as scheduled.
+- **The other routes** follow the same check. The detail, the refresh history and the snapshots of a replica the user cannot read answer `404`, as if it did not exist; an action a reader may not take answers `403`.
+- **Groups.** Members of a replica group can have different readers. A user sees the members they can read, and the names of the other members are not shown to them.
 
 The same data and actions are in REST ([§10](10-components-and-apis.md#10-components-and-apis)): `GET /replicas` returns the overview rows, and `POST /replicas/{id}/refresh`, `/purge`, `/pause` and `/resume` are the actions. The page uses only that API.
 

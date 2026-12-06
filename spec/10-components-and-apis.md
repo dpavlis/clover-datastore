@@ -259,7 +259,7 @@ Phase P7. A *Data Store* entry in the Server Console menu, beside *Data Sets*, s
 | Entry | Page | Shown to | Phase |
 |---|---|---|---|
 | *Data Store* | The catalog browser | `data_store_use` | P7 |
-| *Replicas* | The Replicas page ([§8.10](08-replicas.md#810-management-in-the-server-console-d41)) | `data_store_admin` | P3 |
+| *Replicas* | The Replicas page ([§8.10](08-replicas.md#810-management-in-the-server-console-d41)). An admin sees every replica, another user those they can read. | `data_store_use` | P3 |
 | *API tokens* | The API tokens page | `data_store_use` | P7 |
 
 The store has one more view, outside this section: the *Data* tab of a run in the execution history ([§7.13](07-run-namespaces.md#713-visibility-in-the-execution-history)).

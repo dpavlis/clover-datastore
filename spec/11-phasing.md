@@ -98,7 +98,7 @@ Exit criteria per phase:
   - An incremental replica whose source did not change for longer than `hardExpiry` stays `FRESH` while its refreshes succeed (D36).
   - A replica subgraph that re-reads an overlap picks up a row committed at the source after a refresh with a timestamp before that refresh's cursor: shown with the test connector, where the test controls the timing, and the reference Xero subgraph re-reads its overlap on every delta (D36).
   - A connector without a replica subgraph is replicated by running the connector, as FULL. A replica subgraph that answers `FULL` to a `DELTA` request is applied as a swap. `replicaState` is stored only when the refresh commits (D40).
-  - The Replicas page lists every configured replica with its last update, time until obsolete and row count. *Purge data* leaves the definition and the next refresh reloads in full (D41).
+  - The Replicas page lists every configured replica with its last update, time until obsolete and row count. A user who is not an admin sees only the replicas they can read. *Purge data* leaves the definition and the next refresh reloads in full (D41).
   - Changing a library's configuration marks its replicas `INCOMPATIBLE` (D38).
   - A replica defined on library version `latest` survives an upgrade whose connector output is unchanged, and its next refresh is FULL. An upgrade that changes the output metadata marks it `INCOMPATIBLE` (D38).
   - A FULL refresh that returns more than `maxShrink` fewer rows is refused.
