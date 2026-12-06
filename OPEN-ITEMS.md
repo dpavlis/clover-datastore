@@ -126,7 +126,7 @@ These work as described. Each was accepted or simply recorded. The pass decides 
 | B31 | Row counts in the *Data* tab and for a rows quota are an exact `COUNT(*)`, which can be slow on large tables. `row_count_estimate` is not maintained. | dev 42.3, 47.4, 24.4 |
 | B32 | Retention deletes rows in no order and does not update the row estimate. | dev 24.4 |
 | B33 | After a worker or node crash a tree's tables are released after about 90 seconds (three heartbeats plus a sweep). No target was set. | dev 34.4, gate P2 |
-| B34 | Force release of a run namespace and publish after the run exist as service methods only. No REST route, no button for publish. | dev 34.5, 38.3 |
+| B34 | Force release of a run namespace, extending its retention and publish after the run have no REST route; the JSF *Data* tab calls the service methods. The routes come with P7.1 (see C9). | dev 34.5, 38.3, §14.14 |
 | B35 | The store part of a configuration import is applied last and is not rolled back if the Server's transaction fails later. A replica schedule is skipped on import when the target has no such group. | dev 17.3, 57.3 |
 | B36 | A replica group with secure parameters gets a new identity when the master password changes. Without a master password a secure parameter is refused. | dev 55.5 |
 | B37 | Purge of a replica group drops members one by one. A purged group that still has a schedule is loaded again by it. | dev 59.7 |
@@ -151,7 +151,7 @@ These work as described. Each was accepted or simply recorded. The pass decides 
 | C6 | Xero as the second connector. The demo company allows 1,000 calls a day (see E4). | P3.10, gates P3 and P4 | §14.16 item 1 |
 | C7 | Resolving `${…}` in identity and projection values; how a `.wsrc` stores a `latest` reference. | P4 | dev 55.2, 55.3 |
 | C8 | Rules 2 and 4 of §8.7. A catalog of delta batches, so that they are kept by age. | P5 | dev 59.4, 60.2 |
-| C9 | The *Data* tab as a web component in place of the JSF tab. The build flag `-PbranchId=master` falls away then. | P7 | dev 47.2, 2.2 |
+| C9 | The *Data* tab of the execution history as a Vue component in place of the JSF tab. Decided 6 December 2026: it is package P7.6, built right after the REST of P7.1 and before the other pages. The build flag `-PbranchId=master` falls away then. | P7.6 | dev 47.2, 2.2, §14.14 |
 | C10 | CTL functions `storeAsOf` and `storeState` for replicas (they return null and `ACTIVE`). | No phase named | dev 59.3 |
 | C11 | REST `Prefer: respond-async`. | No phase named | dev 23.5 |
 | C12 | Designer: a description for the job key `datastore_keep_namespace`; the execution-properties documentation. | No phase named | dev 37.2 |
@@ -188,7 +188,7 @@ These work as described. Each was accepted or simply recorded. The pass decides 
 |---|---|---|
 | D8 | A tablespace other than the default on PostgreSQL and Oracle. Only SQL Server ran with a real second filegroup. | dev 54.1, §14.16 item 8 |
 | D9 | `datastore.run.schema` pointing at another user's schema on Oracle: never run. | dev 54.5 |
-| D10 | The Selenium test of the *Data* tab is written and has never run. The tab's buttons were never clicked; their service methods are tested. Since 6 December 2026 the test setup has Firefox with a matching geckodriver, and a headless session was opened and driven by hand; the Selenium suite has not run on it yet. | dev 47.6, gate P2, §14.16 item 4 |
+| D10 | The Selenium test of the *Data* tab is written and has never run. The tab's buttons were never clicked; their service methods are tested. First run on 6 December 2026, on headless Firefox against the P3.7 build: both methods passed, none skipped (report of the testing session; the store was probably the Oracle one, the PostgreSQL store was not run). A review found the two methods cover only the read-only view: no action, no released or failed run, no user without admin rights, no child run. They are not extended on the JSF tab; the scenarios are tested on the Vue tab of P7.6 (C9), as §14.14 lists them. Until then the actions have no test at the page level. | dev 47.6, gate P2, report 6 Dec, §14.14 |
 | D11 | The Data Manager integration suite has not run since the P1 gate (3 December). The code it covers has not changed since. | gates P1, P2, F11 |
 | D12 | Licence limits and refusals on a deployed Server. Every deployment so far had a licence without limits; refusals are unit-tested. | gates P0, P1 |
 | D13 | The Designer was compiled, never run against the store. | gates P0, P1 |

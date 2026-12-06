@@ -329,7 +329,7 @@ Actions there: *release now*, *extend retention*, *publish* (admin). This view l
 
 As built in P2:
 
-- **The tab is a server-rendered JSF tab**, the last one of the execution detail, not a web component. The feature branch cannot build the web apps from source before P7, and P7 may replace the tab.
+- **The tab is a server-rendered JSF tab**, the last one of the execution detail, not a web component. This is a stopgap: the feature branch could not build the web apps from source in P2. **P7 replaces it with a Vue component** (package P7.6, *decided* 6 December 2026), as this section describes it above and as the newer pages of the Server Console are built. Its actions then go through REST routes that P7.1 adds.
 - **No "created by member run" column.** The catalog stores the user who created a dataset, not the run.
 - **Rows** are an exact `COUNT(*)` each time the tab is shown, which can be slow on a large retained table.
 - **It also shows** the keep switch value that applied and the tree's outcome. For a run whose data was dropped, it says how to keep the data next time; for a run that used no run datasets, it says so.

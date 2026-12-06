@@ -349,7 +349,7 @@ Order: P1.1 → P1.2 → P1.3 and P1.4 → P1.5 and P1.6 → P1.7 → P1.8 and P
 | Obfuscated build | The smoke test on the obfuscated WAR and the two defects it found | D60 |
 | Data tablespace (after the gate) | `datastore.data.tablespace` with its start check and fallback, the SQL Server filegroup clause, a test of a seven-digit table id | D62 |
 
-Left open on purpose: the guard against overlapping maintenance runs (D61), and the Selenium test of the *Data* tab.
+Left open on purpose: the guard against overlapping maintenance runs (D61), and the Selenium test of the *Data* tab (first run on 6 December 2026, see [§14.16](#1416-to-settle) item 4).
 
 ## 14.10 P3: replicas
 
@@ -441,11 +441,14 @@ The existing MCP tests that walk every tool (`ToolDescriptorTraceArgumentsTest`,
 
 | Id | Work | Where | Spec | Model |
 |---|---|---|---|---|
-| P7.1 | REST additions the pages need: grants, row policies, tokens, storage detail, with their permission checks. OpenAPI first, then the generated client. | OpenAPI file, `S/api/restdatastore/v1` | [§10.6](10-components-and-apis.md#106-server-console-data-store-pages), [§5.6](05-architecture.md#56-security) | Opus |
+| P7.1 | REST additions the pages need: grants, row policies, tokens, storage detail, with their permission checks. For P7.6 also the run namespace of a root run: its description, *release now*, *extend retention* and *publish* after the run, which are service methods only until then. OpenAPI first, then the generated client. | OpenAPI file, `S/api/restdatastore/v1` | [§10.6](10-components-and-apis.md#106-server-console-data-store-pages), [§5.6](05-architecture.md#56-security) | Opus |
 | P7.2 | The *Data Store* menu entry and the catalog browser: namespace tree, dataset list, namespace and dataset actions | `cloverdx.frontend/cloverdx.webapps/src/server/data-store/`, the Console menu | [§10.6](10-components-and-apis.md#106-server-console-data-store-pages) | Sonnet |
 | P7.3 | Dataset tabs *Data* (grid with paging, sorting and filtering on the Server) and *Schema* | As P7.2, after the Data Manager grid | [§10.6](10-components-and-apis.md#106-server-console-data-store-pages), [§10.3](10-components-and-apis.md#103-structured-read) | Sonnet |
 | P7.4 | Dataset tabs *Access* and *Storage* | As P7.2, after `DataSetPermissions.vue` | [§10.6](10-components-and-apis.md#106-server-console-data-store-pages), [§6.1](06-namespaces.md#61-linking-a-namespace-to-a-sandbox-d24), D32 | Sonnet |
 | P7.5 | API tokens page | As P7.2 | [§10.6](10-components-and-apis.md#106-server-console-data-store-pages), D34 | Sonnet |
+| P7.6 | The *Data* tab of the execution history as a Vue component, embedded in the execution detail as the Job Inspector tab is. It replaces the JSF tab of P2.8 with the same content and actions; the JSF include, its model class and its controller methods are removed. | `cloverdx.frontend/cloverdx.webapps`, `executions_right.xml`, `S/web/gui/ExecutionsController` | [§7.13](07-run-namespaces.md#713-visibility-in-the-execution-history) | Sonnet |
+
+Order: P7.1, then P7.6, then P7.2 to P7.5. The *Data* tab of the execution history comes first because it is the store's only page that exists already, and the product owner works with it while the rest is built (*decided* 6 December 2026).
 
 Frontend packages follow the repository's frontend conventions: Vitest tests next to the components, texts through i18n, and no hand edits in `src/generated-api`.
 
@@ -456,6 +459,18 @@ Frontend packages follow the repository's frontend conventions: Vitest tests nex
 | The grid never loads more than a page of a 10M-row dataset | Selenium test that also reads the requests the page made; the dataset is generated in the store by `INSERT INTO … SELECT` |
 | A revoked token is refused | Selenium for the page, then a REST call with the revoked token |
 | Derived grants follow the sandbox | Selenium, with the sandbox permission changed through the Server API between two loads |
+
+**The *Data* tab of the execution history (P7.6)** has no criterion in [§11](11-phasing.md#11-phasing) beyond the one of P2. Its tests are split by level, and the Selenium test of P2 (`DataStoreExecutionsHistoryPageTest`, two methods, first run on 6 December 2026) is not extended on the JSF tab, because its page object goes with that tab.
+
+| Scenario | Tested by |
+|---|---|
+| *Extend retention* moves the drop date; *publish* in each mode, and a refused target; *release now* on an open namespace | REST integration tests of the routes of P7.1, and one Selenium test per action on the Vue tab, with the confirmation |
+| A user without `data_store_admin` sees the data and no action; a child run has no tab | REST integration test for the rights, Vitest for the component, one Selenium check of each |
+| A released run with each of the three hints; a failed tree with `ON_FAILURE`; `RETAINED_ONLY`; a namespace that cannot be read | Vitest on the component with each answer of the route, and REST integration tests that produce the states with the jobflows of the test sandbox |
+| Lifetime, rows, size and drop date of each dataset; the pinned replicas of a tree | Vitest, and one Selenium test that reads a whole row |
+| The two scenarios of the P2 test | The same test methods on a new page object |
+
+A Selenium test of the store must fail, not be skipped, when the gate's Server has the store switched on and offers no tab. The gate report gives the number of skipped tests.
 
 The orchestrator also opens every page of the app once in a browser and looks at it: layout, empty states, and error messages for a user without rights. This is written into the gate report as a manual check.
 
@@ -482,7 +497,7 @@ Settled before Step 0: the commit rule, the Tomcat installation, and the Postgre
 | 1 | A Xero developer app, a demo company and its OAuth2 credentials | P3.10, gates P3 and P4 |
 | 2 | Settled on 6 December 2026: after P3 come P7, P8 if asked for, P4 and P5; P6 when asked for ([§14.1](#141-how-the-work-is-organised)) | — |
 | 3 | The lowest Oracle version the store supports, and a database of that version to test on | Before Oracle is declared supported |
-| 4 | A browser on the test setup for the Selenium tests. Since 6 December 2026 the test setup has Firefox with a matching geckodriver, and a headless session was opened and driven by hand. Still open: the Selenium suite itself has not run on it. | The *Data* tab test of P2, and gates P3 and P7 |
+| 4 | A browser on the test setup for the Selenium tests. Since 6 December 2026 the test setup has Firefox with a matching geckodriver, and the *Data* tab test of P2 ran on it and passed. Still open: Chrome, which the module uses by default, and the other Selenium tests of the module. | The *Data* tab test of P2, and gates P3 and P7 |
 | 5 | A SQL Server database, or the decision to ship SQL Server as not verified | Before SQL Server is declared supported |
 | 6 | The guard against overlapping maintenance runs (D61) | Before release |
 | 7 | The bound for an Oracle `INSERT` that waits on an uncommitted key (D57) | Before Oracle is declared supported |
