@@ -83,7 +83,14 @@ Retention, access after the run ([§7.3](#73-dataset-lifetimes-inside-a-run-name
 - users who could see that root run in the execution history: read permission on the sandbox named in the tree record (D30), or `run_record_list_unlimited`. This is checked against the tree record, so it still works after the run record is purged. Any level derived from the sandbox counts: read, write, owner, `sandbox_unlimited_access`, workspace viewer or editor.
 - holders of `data_store_admin`
 
-The data can be read by name from jobs of other trees, through REST and through the Server's services.
+The data can be read by name from jobs of other trees, through REST and through the Server's services. In REST it is the ordinary records route, `GET /datasets/run_<rootRunId>.<dataset>/records`; the preview of the *Data* tab ([§7.13](#713-visibility-in-the-execution-history)) uses it and needs no route of its own.
+
+As built (confirmed by the build on 6 December 2026):
+
+- **The level is `READ` only**, and `data_store_use` is needed as for every call. A write is refused.
+- **Grants and sandbox links do not apply** to run namespaces. Only the two groups above read the data.
+- **The tree's own members** have `MANAGE` while the namespace is `ACTIVE` or `DRAINING` and lose their access when it is released; after that they read it like any other user, by the rule above.
+- **A user outside the two groups** gets `404`, as for a dataset that does not exist. A namespace whose data is dropped (`RELEASED`), or whose tree is still running, answers as absent or refused, which is why the *Data* tab takes the reason from the description of the run namespace and not from the refused read.
 
 If the sandbox has been deleted, only `data_store_admin` holders can read the data.
 
@@ -334,6 +341,7 @@ As built in P2:
 - **Rows** are an exact `COUNT(*)` each time the tab is shown, which can be slow on a large retained table.
 - **It also shows** the keep switch value that applied and the tree's outcome. For a run whose data was dropped, it says how to keep the data next time; for a run that used no run datasets, it says so.
 - ***Release now*** is offered only while the namespace is `ACTIVE` or `DRAINING`.
+- **Preview of a dataset.** With the Vue tab of P7.6, each dataset of a `KEPT` or `RETAINED_ONLY` namespace can be previewed: its first 100 rows, by the rules of [§10.6](10-components-and-apis.md#106-server-console-data-store-pages) (*decided* 6 December 2026). Who can read them is the rule of [§7.3](#73-dataset-lifetimes-inside-a-run-namespace): whoever sees the root run in the execution history, and a `data_store_admin`. The JSF tab has no preview.
 - ***Extend retention*** moves the drop date on by the given period, from the current date or from now if that has passed. In `KEPT` it extends only the kept temporary data, not the retention of `RETAINED` datasets that follows. A retained dataset's drop date is the namespace's.
 
 ## 7.14 Designer and local runs

@@ -297,6 +297,20 @@ The tabs of one dataset:
 - Dataset: edit the description (which makes it a `USER` description, D43), truncate, drop. Truncate and drop first list the leases they would wait for.
 - A run namespace with kept data links to its run in the execution history, whose *Data* tab ([§7.13](07-run-namespaces.md#713-visibility-in-the-execution-history)) links back.
 
+**Preview** (*decided* 6 December 2026). Wherever the Console lists data the store holds, the user can look at its first 100 rows, to inspect what is stored. It is one component, used in three places:
+
+| Place | Offered for | Phase |
+|---|---|---|
+| The Replicas page ([§8.10](08-replicas.md#810-management-in-the-server-console-d41)) | Each replica that holds data | P3 |
+| The *Data* tab of a run in the execution history ([§7.13](07-run-namespaces.md#713-visibility-in-the-execution-history)) | Each dataset of a kept or retained run namespace | P7 |
+| The catalog browser | Every dataset; the *Data* tab's grid starts from the same component and adds paging, sorting and filtering | P7 |
+
+- **It is an ordinary read**, one call of the structured read ([§10.3](#103-structured-read)) with a limit of 100. The viewer needs `READ`, a row policy filters the rows and the banner says so, and the call is audited like any REST read. It adds no Server code of its own.
+- **Which rows.** In the order of the key, where the dataset has one. Without a key the order is the database's and can differ between two previews; the preview says so. Run datasets usually have no key.
+- **Wide values.** A long string or a binary value is cut in its cell, and the full value is shown on demand.
+- **Nothing to show.** A replica that is only configured, or whose snapshot may not be served ([§8.3](08-replicas.md#83-identity-and-parameters)), shows the reason and no rows. So does a run namespace whose data was dropped, or whose tree is still running; the reason comes from the description of the run namespace, not from the refused read.
+- **Read-only.** No sorting, filtering or editing; for those the user opens the dataset in the catalog browser.
+
 **API tokens.** A page listing the caller's tokens, and for a `data_store_admin` everyone's: create with expiry and limits, show the secret once, revoke (D34).
 
 **API.** The pages use the public REST API. What it lacks (grants, policies, tokens, storage detail) is added to the same OpenAPI document under routes that need `ADMIN` or `data_store_admin`.

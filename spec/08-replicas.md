@@ -284,6 +284,11 @@ Four independent rules, all enforced by `datastore_maintenance`:
 Who may read a replica follows from who could already get the same data live:
 
 - **Default `READ` grant = the connector's execute groups.** Library connectors already carry execute and read groups (`S/library/DataConnector`). A connector that runs on the library's own credentials, such as a Salesforce integration user, already shows everyone who may execute it the same rows the replica holds. Defaulting the replica ACL to those groups exposes nothing new.
+- **A database replica** ([§8.11](#811-database-replicas-d44)) whose connection is a file in a sandbox has the users who can read that sandbox as its default readers (*decided* 6 December 2026).
+- **Two kinds of replica have no default readers** (*decided* 6 December 2026): a database replica on a JNDI connection, and a `JOB` replica. Only a `data_store_admin` and users with an explicit grant read them.
+  - A JNDI name is configured in the application server and has no owner or permission in CloverDX to derive readers from, and any invented rule would open a whole table to more users than before.
+  - For a `JOB` replica, the readers of the feeding job's sandbox are not the answer: who may read a job's source and who may see its output are different questions, and the job can move.
+  - The Replicas page marks, for an admin, a replica that nobody but admins can read ([§8.10](#810-management-in-the-server-console-d41)), so that a closed replica is not taken for a broken one.
 - **Wider grants are explicit.** The admin UI warns that replica readers bypass the source system's own visibility rules, such as Salesforce sharing rules.
 - **Row policy narrows** where needed, for example `OwnerId IN user.attributes.sfUserIds`.
 - **Connectors that use the caller's own credentials** (a per-user OAuth token, for example) make the source output user-specific. They are **not replicable** in the first release. Per-principal replicas (one private copy per user) are a possible later extension.
@@ -319,7 +324,7 @@ In `REFRESH_FAILED` the previous snapshot is still served. A failed refresh make
 
 **D41 (decided 6 December 2026, [issue #2](https://github.com/dpavlis/clover-datastore/issues/2)). The Server Console gets a Replicas page.** It is the one place where an administrator sees which replicas are configured, which of them hold data, and how healthy each is.
 
-**Where.** A *Replicas* entry in the Server Console menu, in the Data Store section, shown to holders of `data_store_use`. It is part of the embedded `data-store` web app ([§5.1](05-architecture.md#51-placement-in-the-codebase)), built like the existing *Data Sets* page: a Vue page that uses only the store's REST API. A `data_store_admin` sees every replica. Any other user sees the replicas they can read, read-only, with *Refresh now* only (see *What a reader sees* below).
+**Where.** A *Replicas* entry in the Server Console menu, in the Data Store section, shown to holders of `data_store_use`. It is part of the embedded `data-store` web app ([§5.1](05-architecture.md#51-placement-in-the-codebase)), built like the existing *Data Sets* page: a Vue page that uses only the store's REST API. A `data_store_admin` sees every replica. Any other user sees the replicas they can read, read-only, with *Preview* and *Refresh now* only (see *What a reader sees* below).
 
 The Replicas page is built in P3 (package P3.9) and is the first page of the `data-store` web app, so P3.9 also creates the app and the *Data Store* section of the menu. The catalog browser and the API tokens page join it in P7 ([§10.6](10-components-and-apis.md#106-server-console-data-store-pages)).
 
@@ -335,6 +340,7 @@ The Replicas page is built in P3 (package P3.9) and is the first page of the `da
 | Next refresh | The next scheduled time, or *paused* |
 | Rows and size | Of the current snapshot, plus the storage held by retained snapshots |
 | Used by | Distinct jobs that read it in the last 30 days, from `accessCount` |
+| Readers | For an admin: a mark on a replica that only admins can read, because it has no default readers and no grant ([§8.8](#88-security)) |
 
 Filters select the replicas that need attention: failing, stale or expired, requested, unused.
 
@@ -342,6 +348,7 @@ Filters select the replicas that need attention: failing, stale or expired, requ
 
 | Action | Effect | Who |
 |---|---|---|
+| Preview | Shows the first 100 rows of the current snapshot ([§10.6](10-components-and-apis.md#106-server-console-data-store-pages)) | Admin, and a reader |
 | Refresh now | Starts a refresh, or joins a running one. The admin chooses *as scheduled* or *full rebuild* (`REPLICA_MODE = FULL`). | Admin. A reader gets *as scheduled* only, within `minOnDemandInterval`. |
 | Purge data | Drops the current table, all snapshots and delta batches, and clears `REPLICA_STATE`. The definition stays and the replica becomes `DORMANT`, so the next demand or schedule reloads it in full. The dialog lists the jobs that read the replica and says which of them require it. | Admin |
 | Pause / resume | Stops scheduled and on-demand refreshes. The data stays served under the freshness rules. | Admin |
@@ -355,9 +362,10 @@ Filters select the replicas that need attention: failing, stale or expired, requ
 **What a reader sees** (*decided* 6 December 2026). The page lists only the replicas the user can read ([§8.8](#88-security)): by an explicit grant, or as a default reader of the connector or of the database connection. A user who can read none gets an empty page that says so; the menu entry does not depend on it.
 
 - **The filter is applied by the Server**, in `GET /replicas`, before paging. The number of replicas is bounded by the licence, so the Server reads the list and filters it in memory. The default-reader check is worked out once per library for a request, not once per replica.
-- **A reader's row** holds the replica's name and state, last updated, time until obsolete, last and next refresh, rows and size. It leaves out what only an admin sees: the data source's parameters, *Used by* and the consumers, and the storage held by retained snapshots. The only action is *Refresh now*, as scheduled.
+- **A reader's row** holds the replica's name and state, last updated, time until obsolete, last and next refresh, rows and size. It leaves out what only an admin sees: the data source's parameters, *Used by* and the consumers, and the storage held by retained snapshots. The only actions are *Preview* and *Refresh now*, as scheduled.
 - **The other routes** follow the same check. The detail, the refresh history and the snapshots of a replica the user cannot read answer `404`, as if it did not exist; an action a reader may not take answers `403`.
 - **Groups.** Members of a replica group can have different readers. A user sees the members they can read, and the names of the other members are not shown to them.
+- **Messages.** A refresh of a group reports reasons that can name a member, for example a schema mismatch of one dataset. A reader gets the reason when it concerns a member they can read. Otherwise they get only that another member of the group failed, without its name. This holds for the last-refresh column, the refresh history and the answer of *Refresh now*.
 
 The same data and actions are in REST ([§10](10-components-and-apis.md#10-components-and-apis)): `GET /replicas` returns the overview rows, and `POST /replicas/{id}/refresh`, `/purge`, `/pause` and `/resume` are the actions. The page uses only that API.
 
