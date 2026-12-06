@@ -25,9 +25,9 @@ flowchart LR
 | P5 | P4 | Extensions. None is needed by an earlier phase. |
 | P6 | P1, and P3 for the two replica tools | The MCP tools call the services behind the REST API ([§10.5](10-components-and-apis.md#105-mcp-tools)) |
 | P7 | P1, P2 and P3 | The catalog browser shows shared, scratch, kept run and replica namespaces, and lives in the web app that P3 creates for the Replicas page ([§10.6](10-components-and-apis.md#106-server-console-data-store-pages)) |
-| P8 | P1 | Optional and last. Nothing depends on it ([§10.7](10-components-and-apis.md#107-designer-optional)). |
+| P8 | P1 | Optional. Nothing depends on it ([§10.7](10-components-and-apis.md#107-designer-optional)). |
 
-P2 and P3 can be built in parallel. The phases are built in the order of their numbers. P6 and P7 need nothing from P4 or P5, so they can be moved forward to follow P3 if a user interface or AI access is wanted before the Wrangler integration. Four changes came out of the re-check:
+P2 and P3 can be built in parallel. P6 and P7 need nothing from P4 or P5. The order of building after P3 was *decided* on 6 December 2026: P7, then P8 if it is asked for, then P4 and P5, with P6 at any point after P3 when it is asked for ([§14.1](14-implementation-plan.md#141-how-the-work-is-organised)). The Console comes first so that the store can be worked with and tested by hand before the Wrangler integration is built. Four changes came out of the re-check:
 
 - **Tree pins and the pointer swap moved from P2 to P1.** P3 did not depend on P2 on paper, but did in fact.
 - **Everything that needs a Wrangler source moved from P3 to P4:** replica requests and approvals (D16), identity matching with projection containment (D38), substitution (D37). In P3 a replica is created by an admin and read by name.

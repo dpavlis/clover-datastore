@@ -27,12 +27,12 @@ Compiled 6 December 2026, with the build at P3.6 (database replicas; gate pendin
 |---|---|---|---|
 | A1 | D30 to D49 are still *proposed* in §12, although most are built. Confirm them as *decided*, one by one or together. The same holds for the answers to Q8, Q13 and Q23 in §13. | §12, §13, §14.1 | Release |
 | A2 | The deviations whose status is still "open" and which only ask for acceptance of what was built: 1 to 7, 9 to 19, 21, 23, 24, 30 to 33, 37, 38, 41, 42, 47 to 49. Those with a real choice are listed singly below. | dev log | Gate P3 |
-| A3 | Do P6 and P7 stay after P5, or move forward to follow P3? | §14.16 item 2 | After gate P3 |
+| A3 | **Closed 6 December 2026.** After P3 come P7, then P8 if asked for, then P4 and P5; P6 at any point after P3 when asked for. Written into §11 and §14.1. | §14.16 item 2 | — |
 | A4 | The lowest Oracle version the store supports. Testing so far is on one recent free edition only. | §14.16 item 3 | Oracle declared supported |
 | A5 | SQL Server: it now runs live in the test suites but is outside the gates (D60). Does it join the gates, and is it shipped as supported or as not verified? | §14.16 item 5, dev 61 to 63 | SQL Server declared supported |
 | A6 | Priority of the platform ticket CLO-38063 (archivator and run records). | dev 36.1 | Release |
-| A25 | A replica group marked `INCOMPATIBLE` is served again from its old snapshot as soon as its rebuild starts, because the group then becomes `REFRESHING`. §8.3 says an `INCOMPATIBLE` replica is not served. This holds for every reason: changed schema, changed library configuration, uninstalled library. It has been so since P3.2. The build proposes to refuse reads of a `REFRESHING` group whose running refresh was forced by an `INCOMPATIBLE` reason. Open. | dev 73 | Gate P3 |
-| A26 | Two first replica definitions on an empty catalog can both pass the licence limit `maxDataStoreReplicas`, as there is no group row to lock yet. The build proposes to lock a catalog row for the first definition. Open. | dev 73 | Gate P3 |
+| A25 | A replica group marked `INCOMPATIBLE` is served again from its old snapshot as soon as its rebuild starts, because the group then becomes `REFRESHING`. §8.3 says an `INCOMPATIBLE` replica is not served. This holds for every reason: changed schema, changed library configuration, uninstalled library. It has been so since P3.2. The build's check of the code found two more ways for such data to become readable: a rebuild that fails before its schema check leaves the group `REFRESH_FAILED`, which serves the old snapshot, and a rollback ignores `INCOMPATIBLE` when the schema is unchanged. **Decided 6 December 2026** (product owner), to be built as P3.7b: every snapshot that exists when the group is marked is itself marked as not valid, with the reason; only the commit of a new snapshot gives the group a valid one. Reads and rollbacks refuse a marked snapshot and give the stored reason. `REFRESH_AND_WAIT` requests the rebuild and waits; `USE_WITH_WARNING` does not fall back to a marked snapshot. Job trees that pinned a snapshot before it was marked finish on it; only new pins are refused. One catalog patch, `0016`. Being built, not yet reported. | dev 73, reports 6 Dec | Gate P3 |
+| A26 | Two first replica definitions on an empty catalog can both pass the licence limit `maxDataStoreReplicas`, as there is no group row to lock yet. **Decided 6 December 2026** (product owner), part of P3.7b: every definition locks one fixed catalog row, not only the first. Being built, not yet reported. | dev 73, reports 6 Dec | Gate P3 |
 | A24 | **Closed 6 December 2026.** The P0 gate had no recorded acceptance in its report. The product owner confirmed the date, 2 December 2026; the build adds the acceptance line to the report. | F10 | — |
 
 ### A.2 Configuration and operation
@@ -179,6 +179,7 @@ These work as described. Each was accepted or simply recorded. The pass decides 
 | D21 | The wall-clock opt-in for timestamp change columns (B45) can be tested only by forcing its path against PostgreSQL. No Snowflake, SAP HANA or DB2 source is available for testing, and it is not known which of their drivers accept the JDBC timestamp escape the bound is written with. | reports 6 Dec |
 | D6 | The replica gate tests were not run again after the rollback refusal was added in P3.5; the live suites cover it. | report 6 Dec |
 | D7 | The P3 work on a cluster. The last cluster runs were at the P2 gate; every P3 run used a single node, and no cluster test covers replicas. | F12 |
+| D24 | P3.7b, the fix of deviation 73 (A25, A26): being built on 6 December. Its live tests, its gate test and the gate run had not reported when this was written. | report 6 Dec |
 | D23 | P3.7 gate on the plain WAR, PostgreSQL and Oracle. The first run passed 37 of 38 tests on both; the one failure was in the setup of the new security test, not in the product. The rerun with the corrected test had not reported when this was written. | report 6 Dec |
 
 ### D.2 Standing gaps
@@ -187,7 +188,7 @@ These work as described. Each was accepted or simply recorded. The pass decides 
 |---|---|---|
 | D8 | A tablespace other than the default on PostgreSQL and Oracle. Only SQL Server ran with a real second filegroup. | dev 54.1, §14.16 item 8 |
 | D9 | `datastore.run.schema` pointing at another user's schema on Oracle: never run. | dev 54.5 |
-| D10 | The Selenium test of the *Data* tab is written and has never run (no browser on the test setup). The tab's buttons were never clicked; their service methods are tested. | dev 47.6, gate P2, §14.16 item 4 |
+| D10 | The Selenium test of the *Data* tab is written and has never run. The tab's buttons were never clicked; their service methods are tested. Since 6 December 2026 the test setup has Firefox with a matching geckodriver, and a headless session was opened and driven by hand; the Selenium suite has not run on it yet. | dev 47.6, gate P2, §14.16 item 4 |
 | D11 | The Data Manager integration suite has not run since the P1 gate (3 December). The code it covers has not changed since. | gates P1, P2, F11 |
 | D12 | Licence limits and refusals on a deployed Server. Every deployment so far had a licence without limits; refusals are unit-tested. | gates P0, P1 |
 | D13 | The Designer was compiled, never run against the store. | gates P0, P1 |
@@ -217,7 +218,7 @@ The specification was brought in step with the build through P2 (deviations 1 to
 | E7 | SQL Server, in §5 and §12 (D60): bounded strings in keys and indexes, binary collation, snapshot reads and the start check, the tablespace key verified with a second filegroup. §5.5 still says SQL Server was not run live. | dev 61 to 63 |
 | E8 | §12: D58 has no day in its date. D57 names PostgreSQL and Oracle only; the bounded waits now run on SQL Server too. | §12, F9 |
 | E9 | §14: the plan for P3 against what was built (package order, P3.5 and P3.6 additions), and §14.16 items 1 and 5, which have moved on. | §14 |
-| E11 | §8.3 and §8.8: replica security as built in P3.7. Default readers worked out at each access check (B47), `MANAGE` for every change and `READ` for a refresh, the checks of the run user, the `replicable` flag in `library.json` (B48), the licence limit counted per replica, the configuration fingerprint and what it leaves out, an uninstalled library marking its replicas `INCOMPATIBLE`, and the added rules of A27. §8.10: `pause` and `resume` as service methods. | dev 68 to 72, 74 |
+| E11 | §8.3 and §8.8: replica security as built in P3.7. Default readers worked out at each access check (B47), `MANAGE` for every change and `READ` for a refresh, the checks of the run user, the `replicable` flag in `library.json` (B48), the licence limit counted per replica, the configuration fingerprint and what it leaves out, an uninstalled library marking its replicas `INCOMPATIBLE`, and the added rules of A27. §8.3, §8.4 and §8.6: the snapshot mark of A25 and what it means for reads, rollback, `onStale` and pinned job trees. §8.10: `pause` and `resume` as service methods. | dev 68 to 74 |
 
 ---
 

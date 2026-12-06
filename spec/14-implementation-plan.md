@@ -15,19 +15,23 @@ flowchart LR
   G0 --> P1["P1"] --> G1{{"Gate P1"}}
   G1 --> P2["P2"] --> G2{{"Gate P2"}}
   G1 --> P3["P3"] --> G3{{"Gate P3"}}
-  G2 --> P4["P4"]
-  G3 --> P4 --> G4{{"Gate P4"}}
-  G4 --> P5["P5"] --> G5{{"Gate P5"}}
-  G5 --> P6["P6<br/>MCP tools"] --> G6{{"Gate P6"}}
-  G6 --> P7["P7<br/>Console"] --> G7{{"Gate P7"}}
+  G3 --> P7["P7<br/>Console"] --> G7{{"Gate P7"}}
   G7 --> P8["P8<br/>Designer, optional"] --> G8{{"Gate P8"}}
+  G8 --> P4["P4"] --> G4{{"Gate P4"}}
+  G2 --> P4
+  G4 --> P5["P5"] --> G5{{"Gate P5"}}
+  G3 -. "when asked for" .-> P6["P6<br/>MCP tools"] --> G6{{"Gate P6"}}
 ```
 
 - **One orchestrating agent** owns the plan. It reads the spec, prepares each work package, hands it to a coding subagent, reviews the result, and runs the gates.
 - **A work package** is one subagent run: a bounded change with its own unit tests, small enough to review in one sitting. The tables below give each package an id (`P1.4`), the place in the code, the spec sections that define it, and a model.
 - **A gate** closes a phase. The Server is built from the branch, deployed, and tested against the exit criteria of [§11](11-phasing.md#11-phasing). Failures are debugged and fixed before the next phase starts ([§14.6](#146-the-phase-gate)).
 - P2 and P3 do not depend on each other ([§11](11-phasing.md#11-phasing)). They are built **one after the other, P2 first**, on the same branch, because both change the catalog and the maintenance task. Running them at the same time would need two branches and a merge of database patches.
-- P6 and P7 need nothing from P4 or P5 ([§11](11-phasing.md#11-phasing)). The product owner may move them forward to follow P3. P8 is optional and is built only when asked for.
+- **The order after P3** (*decided* by the product owner on 6 December 2026): P7, then P8, then P4, then P5. P7 needs nothing from P4 or P5 ([§11](11-phasing.md#11-phasing)), and it gives the product owner a Console to work with and test the store before the Wrangler integration is built.
+  - P8 stays optional and is built only when asked for. When it is built, it follows P7 and comes before P4, because the API it needs for the catalog is the REST of P7.1 ([§14.15](#1415-p8-designer-optional)).
+  - P6 has no fixed place. It needs nothing from P4, P5 or P7 and can be built at any point after Gate P3, when the product owner asks for it.
+  - The chapters below keep the order of the phase numbers.
+  - After P4 the Console gets a second pass for what Wrangler adds to it: replica requests and their approval (P4.3) and staged file datasets (P4.5).
 
 ## 14.2 Inputs
 
@@ -457,7 +461,9 @@ The orchestrator also opens every page of the app once in a browser and looks at
 
 ## 14.15 P8: Designer (optional)
 
-Built only when the product owner asks for it after P7.
+Built only when the product owner asks for it after P7. If built, it comes before P4 ([§14.1](#141-how-the-work-is-organised)).
+
+Before P8 starts, a graph that uses the store components is built and run from a Designer against the Server under test. Until then the Designer was only compiled against the store, and every store call is refused in a local run; the check shows whether the picker is the real gap. P8.1 starts from the REST of P7.1 and adds only what the Designer still lacks.
 
 | Id | Work | Where | Spec | Model |
 |---|---|---|---|---|
@@ -474,9 +480,9 @@ Settled before Step 0: the commit rule, the Tomcat installation, and the Postgre
 | # | Item | Needed for |
 |---|---|---|
 | 1 | A Xero developer app, a demo company and its OAuth2 credentials | P3.10, gates P3 and P4 |
-| 2 | Whether P6 and P7 stay after P5 or move forward to follow P3 | After gate P3 |
+| 2 | Settled on 6 December 2026: after P3 come P7, P8 if asked for, P4 and P5; P6 when asked for ([§14.1](#141-how-the-work-is-organised)) | — |
 | 3 | The lowest Oracle version the store supports, and a database of that version to test on | Before Oracle is declared supported |
-| 4 | A browser on the test setup for the Selenium tests | The *Data* tab test of P2, and gates P3 and P7 |
+| 4 | A browser on the test setup for the Selenium tests. Since 6 December 2026 the test setup has Firefox with a matching geckodriver, and a headless session was opened and driven by hand. Still open: the Selenium suite itself has not run on it. | The *Data* tab test of P2, and gates P3 and P7 |
 | 5 | A SQL Server database, or the decision to ship SQL Server as not verified | Before SQL Server is declared supported |
 | 6 | The guard against overlapping maintenance runs (D61) | Before release |
 | 7 | The bound for an Oracle `INSERT` that waits on an uncommitted key (D57) | Before Oracle is declared supported |
