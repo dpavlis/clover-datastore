@@ -10,7 +10,7 @@ flowchart LR
   P2 --> P4
   P4 --> P5["P5 · Advanced<br/>SQL join pushdown for lookups,<br/>DM foreign datasets, replica<br/>change feed, JSON container types,<br/>materialised queries"]
   P3 --> P6["P6 · MCP tools<br/>store_list, store_schema,<br/>store_read, store_query, store_insert,<br/>replica status + refresh"]
-  P2 --> P7["P7 · Server Console<br/>catalog browser, data grid,<br/>access, API tokens"]
+  P2 --> P7["P7 · Server Console<br/>catalog browser, data view with query box,<br/>access, API tokens"]
   P3 --> P7
   P7 --> P8["P8 · Designer (optional)<br/>dataset picker,<br/>StoreQuery validation"]
 ```
@@ -36,7 +36,7 @@ P2 and P3 can be built in parallel. P6 and P7 need nothing from P4 or P5. The or
 
 **Phases added on 1 December 2026.** The MCP tools, the Server Console pages for browsing the catalog, and the Designer dataset picker were named in the spec but placed in no phase. They are now specified ([§10.5](10-components-and-apis.md#105-mcp-tools) to [§10.7](10-components-and-apis.md#107-designer-optional)) and are phases P6, P7 and P8. Until P7, the user interfaces of the store are the *Data* tab of the execution history (P2) and the Replicas page (P3); everything else goes through components and REST.
 
-**Where the build stands (4 December 2026).**
+**Where the build stands (7 December 2026).**
 
 | Phase | State | Gate result |
 |---|---|---|
@@ -44,7 +44,9 @@ P2 and P3 can be built in parallel. P6 and P7 need nothing from P4 or P5. The or
 | P1 | Accepted 3 December 2026 | All 14 criteria passed on PostgreSQL, and afterwards on Oracle. Five questions from the gate were decided: D50 to D54. |
 | P2 | Accepted 4 December 2026 | All 12 criteria passed on PostgreSQL and on Oracle, single node and two-node cluster. The *Data* tab was checked by hand, because its Selenium test could not run. |
 | After P2 | Done | The lease executors moved out of the engine (D58); loads batch by size (D59); the Oracle load was made fast enough; the first test of the obfuscated build found and fixed two defects (D60). |
-| P3 to P8 | Not started | |
+| P3 | Accepted 7 December 2026 | The gate passed on PostgreSQL, single node and two-node cluster, with the Selenium tests of the Replicas page and of the *Data* tab on Firefox, and the live Xero test. By decision of the product owner this gate ran without Oracle, without the obfuscated build and without the load benchmark. Not verified at the final commit: Oracle, the obfuscated build, live SQL Server, MySQL and MariaDB as sources, and the web app in the release bundle. |
+| P7 | In progress | P7.1a, the REST routes for a root run's namespace, is built. |
+| P4, P5, P6, P8 | Not started | |
 
 What the build changed in the design is written into the chapters and listed as D50 to D62 in [§12](12-decisions.md#12-decision-register).
 
@@ -124,7 +126,8 @@ Exit criteria per phase:
   - `store_replica_refresh` inside `minOnDemandInterval` joins the last refresh or is refused with the time of the next allowed one.
 - **P7**:
   - A user sees only the namespaces they can read. A `data_store_admin` sees all.
-  - The *Data* tab pages, sorts and filters a 10M-row dataset on the Server, and never loads more than a page into the browser.
+  - The *Data* tab of a 10M-row dataset makes one read of 1,000 rows, shows the row count of the catalog, and says that sorting and the filter cover only the rows shown (D64).
+  - The query box runs a `SELECT` with a join, cuts a result of 10M rows to 1,000 rows and says so, shows a syntax error with its position, and applies the viewer's row policy. Anything but a `SELECT` is refused by the Server.
   - A viewer with a row policy sees only their rows, with the banner.
   - Derived grants are shown apart from explicit ones with their origin, and follow a change of the sandbox's permissions on the next load.
   - Editing a description in the Console marks it `USER`, and a later job does not overwrite it (D43).

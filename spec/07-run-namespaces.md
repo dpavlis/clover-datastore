@@ -94,7 +94,7 @@ As built (confirmed by the build on 6 December 2026):
 
 If the sandbox has been deleted, only `data_store_admin` holders can read the data.
 
-An admin can also **publish a retained or kept dataset after the run**, for example to promote the output of a run that failed only at its final step. As built this is a service operation behind the *Data* tab ([§7.13](#713-visibility-in-the-execution-history)); there is no REST route for it yet.
+An admin can also **publish a retained or kept dataset after the run**, for example to promote the output of a run that failed only at its final step. It is reached from the *Data* tab ([§7.13](#713-visibility-in-the-execution-history)) and, since P7.1a, through the REST route `publish` of the run's namespace ([§10.1](10-components-and-apis.md#101-rest-for-applications-d34)).
 
 Writes to **shared** datasets from inside a run are ordinary writes. They are not undone if the tree fails. All-or-nothing behaviour comes from publish, not from distributed transactions.
 
@@ -210,7 +210,8 @@ As built in P2:
 
 - **How long a crash takes to clean up.** A dead lease is recognised after three `datastore.lease.heartbeat` intervals, and the tree is then released by the next sweeper run. At the P2 gate, with a heartbeat of 30 s, the tables of a killed worker and of a killed cluster node were gone about 90 seconds after the kill, on PostgreSQL and on Oracle.
 - **The drain warning** is written once per cluster, not once per node.
-- **Force release** is a service operation for holders of `data_store_admin`, reached from the *Data* tab. It has no REST route yet.
+- **Force release** is for holders of `data_store_admin`, reached from the *Data* tab and, since P7.1a, through the REST route `release` of the run's namespace ([§10.1](10-components-and-apis.md#101-rest-for-applications-d34)).
+- **Force release answers at once (D65, *decided* 7 December 2026; being built in P7).** As built in P2 the call dropped the tables itself and waited for the leases of running writers, up to `datastore.lockTimeout` (5 minutes by default). A test of P7.1a released a namespace while a member was writing, and the request stayed open for two minutes. From P7 the call marks the namespace `RELEASING`, writes the audit record, removes the pins and answers. New store calls from the tree's members are refused from then on. The tables are dropped in the background once no lease holds them, and the *Data* tab shows `RELEASING` until they are gone.
 
 ## 7.7 Tree outcome and keeping data for debugging (Q6)
 
@@ -336,11 +337,11 @@ Actions there: *release now*, *extend retention*, *publish* (admin). This view l
 
 As built in P2:
 
-- **The tab is a server-rendered JSF tab**, the last one of the execution detail, not a web component. This is a stopgap: the feature branch could not build the web apps from source in P2. **P7 replaces it with a Vue component** (package P7.6, *decided* 6 December 2026), as this section describes it above and as the newer pages of the Server Console are built. Its actions then go through REST routes that P7.1 adds.
+- **The tab is a server-rendered JSF tab**, the last one of the execution detail, not a web component. This is a stopgap: the feature branch could not build the web apps from source in P2. **P7 replaces it with a Vue component** (package P7.6, *decided* 6 December 2026), as this section describes it above and as the newer pages of the Server Console are built. Its actions then go through the REST routes of P7.1a ([§10.1](10-components-and-apis.md#101-rest-for-applications-d34)). The rules for the hint and for the actions offered are in one place on the Server, used by the JSF tab and by the routes.
 - **No "created by member run" column.** The catalog stores the user who created a dataset, not the run.
 - **Rows** are an exact `COUNT(*)` each time the tab is shown, which can be slow on a large retained table.
 - **It also shows** the keep switch value that applied and the tree's outcome. For a run whose data was dropped, it says how to keep the data next time; for a run that used no run datasets, it says so.
-- ***Release now*** is offered only while the namespace is `ACTIVE` or `DRAINING`.
+- ***Release now*** is offered only while the namespace is `ACTIVE` or `DRAINING`. From P7 it answers at once and the tab shows `RELEASING` until the tables are gone (D65, [§7.6](#76-detecting-that-a-tree-has-finished)).
 - **Preview of a dataset.** With the Vue tab of P7.6, each dataset of a `KEPT` or `RETAINED_ONLY` namespace can be previewed: its first 100 rows, by the rules of [§10.6](10-components-and-apis.md#106-server-console-data-store-pages) (*decided* 6 December 2026). Who can read them is the rule of [§7.3](#73-dataset-lifetimes-inside-a-run-namespace): whoever sees the root run in the execution history, and a `data_store_admin`. The JSF tab has no preview.
 - ***Extend retention*** moves the drop date on by the given period, from the current date or from now if that has passed. In `KEPT` it extends only the kept temporary data, not the retention of `RETAINED` datasets that follows. A retained dataset's drop date is the namespace's.
 

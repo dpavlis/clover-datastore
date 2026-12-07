@@ -100,6 +100,16 @@ datastore.rest.uploadTtl=PT24H
 datastore.rest.defaultRateLimit=
 ```
 
+**Added in P7 for the Console.** The pages of [§10.6](#106-server-console-data-store-pages) and the *Data* tab of the execution history use the same API. Its additions are open to any caller with the right named.
+
+| Topic | What the API does | State |
+|---|---|---|
+| A root run's namespace | `GET /runs/{rootRunId}/namespace` returns the state, the outcome, the keep switch, the datasets, the pinned replicas, the hint of [§7.13](07-run-namespaces.md#713-visibility-in-the-execution-history) and the actions the caller may take. A tree that used no run datasets answers with the state `NONE`. A child run is answered with its root. Reading uses the check of the execution detail, so a run the caller cannot see answers `404`, like a missing one. | Built in P7.1a |
+| Actions on it | `release`, `extend-retention` and `publish` on the same resource, for a `data_store_admin`. `release` answers at once (D65, [§7.6](07-run-namespaces.md#76-detecting-that-a-tree-has-finished)). | Built in P7.1a; the immediate answer of `release` is being built |
+| API tokens | A token is refused on all four routes of a run namespace. | Built in P7.1a |
+| A cut result of `/query` | Two optional fields of the request. `maxRows` makes the Server return the first rows and set `truncated` in the answer when there are more; without it an oversized result is refused, as before. `readOnly` makes the Server refuse anything but a `SELECT`. Existing callers see no difference. | *Planned*, P7.1b |
+| Catalog, access and storage | A namespace's dataset list, grants and row policies, storage detail, truncate and drop. | *Planned*, P7.1b and P7.1c |
+
 ## 10.2 SQL scope (D42)
 
 **D42 (proposed, [issue #3](https://github.com/dpavlis/clover-datastore/issues/3)). Dataset SQL is full SQL over store datasets, not a restricted query form.** A developer who knows SQL on PostgreSQL, Oracle or SQL Server should be able to write the query they would write there. The same language is accepted by `StoreQuery`, REST `/query` and the MCP tools `store_query` and `store_insert`.
@@ -275,7 +285,7 @@ The arrangement, as an illustration only; the visual design follows the Console'
 │   finance             │ orders      …             8.4M    2.1GB  today     │
 │ Replicas              ├───────────────────────────────────────────────────┤
 │   xero                │ customers:  [Data] [Schema] [Access] [Storage]     │
-│ Scratch               │  the grid of the Data tab, read-only               │
+│ Scratch               │  the first 1,000 rows, and a query box             │
 │   tmp_4711            │                                                    │
 │ Runs with kept data   │                                                    │
 │   run 98231           │                                                    │
@@ -286,7 +296,7 @@ The tabs of one dataset:
 
 | Tab | Content | Shown to |
 |---|---|---|
-| **Data** | A read-only grid paged, sorted and filtered on the Server through the structured read ([§10.3](#103-structured-read)). When a row policy applies to the viewer, a banner says the rows are filtered. | `READ` |
+| **Data** | The first 1,000 rows of the dataset, read-only, and a box to run a `SELECT` and see the first 1,000 rows of its result (D64, below). When a row policy applies to the viewer, a banner says the rows are filtered. | `READ` |
 | **Schema** | Fields, types, key; the list of schema versions; download as CloverDX metadata (`.fmt`) | `READ` |
 | **Access** | Explicit grants, and grants derived from a linked sandbox shown separately with their origin (D24). Row policies. Editing for `ADMIN`. | `ADMIN` on the namespace |
 | **Storage** | The current physical table, retired tables waiting to be dropped, and the leases and pins that hold them (D32) | `data_store_admin` |
@@ -297,25 +307,36 @@ The tabs of one dataset:
 - Dataset: edit the description (which makes it a `USER` description, D43), truncate, drop. Truncate and drop first list the leases they would wait for.
 - A run namespace with kept data links to its run in the execution history, whose *Data* tab ([§7.13](07-run-namespaces.md#713-visibility-in-the-execution-history)) links back.
 
+**The *Data* tab of a dataset (D64, *decided* 7 December 2026).** The Console is an administration tool. It lets a user inspect a dataset and debug with it; it is not a browser for whole datasets of any size. An application or a later widget on top of a dataset can offer that through the REST API, outside the Console.
+
+- **The rows shown.** One read of the first 1,000 rows, in the order of the key where the dataset has one, by the rules of the preview below. There is no paging through the dataset and no sorting or filtering on the Server.
+- **The count** comes from the catalog: "1,000 of 2,400,000 rows".
+- **Sorting and the text filter** work in the browser on the rows shown, and the tab says so: sorting orders only these rows, and the filter shows "12 of 1,000" ([§10.9](#109-rules-for-every-web-page-d63)).
+- **The query box.** A text box, filled in with `SELECT * FROM namespace.dataset`, and a *Run* button. The statement is Dataset SQL ([§10.2](#102-sql-scope-d42)), so it may filter, order, aggregate and join other datasets the user can read. Access rights and row policies apply as on every other path.
+  - The result is shown in the same table, cut to its first 1,000 rows, with a note when the statement returns more.
+  - Only a `SELECT` runs. The Server refuses anything else, so the box cannot write even when the page is bypassed.
+  - An error shows the compiler's message with its position in the statement.
+  - The box uses `/query` with the row limit and the read-only switch of [§10.1](#101-rest-for-applications-d34) (*planned* for P7).
+
 **Preview** (*decided* 6 December 2026). Wherever the Console lists data the store holds, the user can look at its first 100 rows, to inspect what is stored. It is one component, used in three places:
 
 | Place | Offered for | Phase |
 |---|---|---|
 | The Replicas page ([§8.10](08-replicas.md#810-management-in-the-server-console-d41)) | Each replica that holds data | P3 |
 | The *Data* tab of a run in the execution history ([§7.13](07-run-namespaces.md#713-visibility-in-the-execution-history)) | Each dataset of a kept or retained run namespace | P7 |
-| The catalog browser | Every dataset; the *Data* tab's grid starts from the same component and adds paging, sorting and filtering | P7 |
+| The catalog browser | Every dataset; the *Data* tab uses the same component with a limit of 1,000 rows and adds the text filter and the query box (D64) | P7 |
 
 - **It is an ordinary read**, one call of the structured read ([§10.3](#103-structured-read)) with a limit of 100. The viewer needs `READ`, a row policy filters the rows and the banner says so, and the call is audited like any REST read. It adds no Server code of its own.
 - **Which rows.** In the order of the key, where the dataset has one. Without a key the order is the database's and can differ between two previews; the preview says so. Run datasets usually have no key.
 - **Wide values.** A long string or a binary value is cut in its cell, and the full value is shown on demand.
 - **Nothing to show.** A replica that is only configured, or whose snapshot may not be served ([§8.3](08-replicas.md#83-identity-and-parameters)), shows the reason and no rows. So does a run namespace whose data was dropped, or whose tree is still running; the reason comes from the description of the run namespace, not from the refused read.
-- **Read-only.** No filtering or editing; for those the user opens the dataset in the catalog browser. The columns can be sorted, and the preview says that this orders only the 100 rows shown ([§10.9](#109-rules-for-every-web-page-d63)).
+- **Read-only.** No filtering or editing. To filter or query, the user opens the dataset in the catalog browser. The columns can be sorted, and the preview says that this orders only the 100 rows shown ([§10.9](#109-rules-for-every-web-page-d63)).
 
 **API tokens.** A page listing the caller's tokens, and for a `data_store_admin` everyone's: create with expiry and limits, show the secret once, revoke (D34).
 
 **API.** The pages use the public REST API. What it lacks (grants, policies, tokens, storage detail) is added to the same OpenAPI document under routes that need `ADMIN` or `data_store_admin`.
 
-Left for later: an overview page with storage by kind and items needing attention, a query console, and the per-dataset *Activity* and *Used by* lists.
+Left for later: an overview page with storage by kind and items needing attention, a query console of its own beyond the query box of the *Data* tab, and the per-dataset *Activity* and *Used by* lists.
 
 ## 10.7 Designer (optional)
 

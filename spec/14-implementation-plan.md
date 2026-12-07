@@ -354,6 +354,8 @@ Left open on purpose: the guard against overlapping maintenance runs (D61), and 
 
 ## 14.10 P3: replicas
 
+**Status: built and accepted on 7 December 2026**, on PostgreSQL, single node and two-node cluster. The product owner limited this gate: no Oracle, no obfuscated WAR, no load benchmark. What the gate did not verify is listed in the open items register.
+
 | Id | Work | Where | Spec | Model |
 |---|---|---|---|---|
 | P3.1 | Catalog additions: replica group, replica definition, refresh run, snapshot. The connector capability read from `library.json`. Identity with parameters and library version, including `latest`. | Patches, `S/datastore/replica/`, `S/library/` | [§8.1](08-replicas.md#81-concept) to [§8.3](08-replicas.md#83-identity-and-parameters), D38, D45 | Opus |
@@ -444,12 +446,12 @@ The existing MCP tests that walk every tool (`ToolDescriptorTraceArgumentsTest`,
 |---|---|---|---|---|
 | P7.1 | REST additions the pages need: grants, row policies, tokens, storage detail, with their permission checks. For P7.6 also the run namespace of a root run: its description, *release now*, *extend retention* and *publish* after the run, which are service methods only until then. The preview of P7.6 needs no new route: the structured read already reads a dataset of a `KEPT` or `RETAINED_ONLY` run namespace. OpenAPI first, then the generated client. | OpenAPI file, `S/api/restdatastore/v1` | [§10.6](10-components-and-apis.md#106-server-console-data-store-pages), [§5.6](05-architecture.md#56-security) | Opus |
 | P7.2 | The *Data Store* menu entry and the catalog browser: namespace tree, dataset list, namespace and dataset actions | `cloverdx.frontend/cloverdx.webapps/src/server/data-store/`, the Console menu | [§10.6](10-components-and-apis.md#106-server-console-data-store-pages) | Sonnet |
-| P7.3 | Dataset tabs *Data* (grid with paging, sorting and filtering on the Server, built on the preview component of P3.9) and *Schema* | As P7.2, after the Data Manager grid | [§10.6](10-components-and-apis.md#106-server-console-data-store-pages), [§10.3](10-components-and-apis.md#103-structured-read) | Sonnet |
+| P7.3 | Dataset tabs *Data* (the first 1,000 rows on the preview component of P3.9, sorted and filtered in the browser, and the query box; D64) and *Schema* | As P7.2 | [§10.6](10-components-and-apis.md#106-server-console-data-store-pages), [§10.3](10-components-and-apis.md#103-structured-read) | Sonnet |
 | P7.4 | Dataset tabs *Access* and *Storage* | As P7.2, after `DataSetPermissions.vue` | [§10.6](10-components-and-apis.md#106-server-console-data-store-pages), [§6.1](06-namespaces.md#61-linking-a-namespace-to-a-sandbox-d24), D32 | Sonnet |
 | P7.5 | API tokens page | As P7.2 | [§10.6](10-components-and-apis.md#106-server-console-data-store-pages), D34 | Sonnet |
 | P7.6 | The *Data* tab of the execution history as a Vue component, embedded in the execution detail as the Job Inspector tab is. It replaces the JSF tab of P2.8 with the same content and actions, and adds the preview of each dataset; the JSF include, its model class and its controller methods are removed. | `cloverdx.frontend/cloverdx.webapps`, `executions_right.xml`, `S/web/gui/ExecutionsController` | [§7.13](07-run-namespaces.md#713-visibility-in-the-execution-history) | Sonnet |
 
-Order: P7.1, then P7.6, then P7.2 to P7.5. The *Data* tab of the execution history comes first because it is the store's only page that exists already, and the product owner works with it while the rest is built (*decided* 6 December 2026).
+Order: P7.1, then P7.6, then P7.2 to P7.5. P7.1 is built in three parts (*decided* 7 December 2026), so that P7.6 can start early: **P7.1a**, the run namespace of a root run, then P7.6; **P7.1b**, the catalog routes and the cut result of `/query`; **P7.1c**, access and storage. P7.6 removes the JSF tab in the same package, with no time in which both tabs exist. The *Data* tab of the execution history comes first because it is the store's only page that exists already, and the product owner works with it while the rest is built (*decided* 6 December 2026).
 
 Frontend packages follow the repository's frontend conventions: Vitest tests next to the components, texts through i18n, and no hand edits in `src/generated-api`.
 
@@ -457,7 +459,8 @@ Frontend packages follow the repository's frontend conventions: Vitest tests nex
 
 | Criterion | Tested by |
 |---|---|
-| The grid never loads more than a page of a 10M-row dataset | Selenium test that also reads the requests the page made; the dataset is generated in the store by `INSERT INTO … SELECT` |
+| The *Data* tab of a 10M-row dataset makes one read of 1,000 rows | Selenium test that also reads the requests the page made; the dataset is generated in the store by `INSERT INTO … SELECT` |
+| The query box | Selenium: a join, a 10M-row statement cut to 1,000 rows with the note, a syntax error with its position, the row policy. REST integration tests: `readOnly` refuses an `INSERT`, and a call without `maxRows` behaves as before. |
 | A revoked token is refused | Selenium for the page, then a REST call with the revoked token |
 | Derived grants follow the sandbox | Selenium, with the sandbox permission changed through the Server API between two loads |
 
