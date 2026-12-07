@@ -1,6 +1,6 @@
 # Data Store: open items register
 
-Compiled 6 December 2026, with the build at P3.6 (database replicas; gate pending). Deviations 67 to 76 were added later the same day; P3.7 (replica security) and P3.7b passed their gate. A working file for one pass with the product owner. It is not part of the specification.
+Compiled 6 December 2026, with the build at P3.6 (database replicas; gate pending). Deviations 67 to 76 were added later the same day; P3.7 (replica security) and P3.7b passed their gate. Updated 7 December 2026 with the P3.8 result (REST for replicas) and deviation 77. A working file for one pass with the product owner. It is not part of the specification.
 
 **Sources.** The deviation log of the build (entries 1 to 65 read in full, 67 to 76 added on 6 December), the gate reports of P0, P1 and P2, the specification (§12 decisions, §13 questions, §14.16 *To settle*), and points raised in status reports that are written down nowhere else. `dev 42.2` means point 2 of deviation 42. `gate P2` means the P2 gate report.
 
@@ -148,7 +148,7 @@ These work as described. Each was accepted or simply recorded. The pass decides 
 | C2 | A bound for the Oracle `INSERT` that waits on an uncommitted key (D57). Options: lock the table first, or a watchdog that aborts the connection. | Oracle declared supported | dev 43.1, §14.16 item 7 |
 | C3 | Replica permissions, the licence count `maxDataStoreReplicas`. Built in P3.7 on 6 December; the gate passed (D23). | P3.7 | dev 55.4, 68 to 72 |
 | C4 | Read access of the run user to the connection's sandbox for database replicas. "Library configuration changed" as a reason for a full refresh. Built in P3.7 on 6 December; the gate passed (D23). | P3.7 | dev 65.4, 60.3, 69 |
-| C5 | REST for replicas, including the refresh history and the list of discarded ports for `JOB` groups. | P3.8 | dev 59.2, 64.2 |
+| C5 | REST for replicas, including the refresh history and the list of discarded ports for `JOB` groups. Built in P3.8; the gate passed (D26). One field of the refresh history stays empty (C20). | P3.8 | dev 59.2, 64.2 |
 | C6 | Xero as the second connector. The demo company allows 1,000 calls a day (see E4). | P3.10, gates P3 and P4 | §14.16 item 1 |
 | C7 | Resolving `${…}` in identity and projection values; how a `.wsrc` stores a `latest` reference. | P4 | dev 55.2, 55.3 |
 | C8 | Rules 2 and 4 of §8.7. A catalog of delta batches, so that they are kept by age. | P5 | dev 59.4, 60.2 |
@@ -162,7 +162,8 @@ These work as described. Each was accepted or simply recorded. The pass decides 
 | C17 | Own handling of timestamp change columns for further source databases whose types depend on the session's time zone, where the wall-clock opt-in (B45) is not enough. Snowflake `TIMESTAMP_LTZ` is the first candidate. | When a customer needs it | reports 6 Dec |
 | C15 | The throughput benchmark script still targets the P0 graphs and needs four changes to run again. | No phase named | gate P1 |
 | C18 | Hold replica refreshes back until the Server can run jobs. A schedule that fires while the Server is still starting fails its refresh and leaves an exception in the Server log; the retry recovers, so only the log is affected. Open. | No phase named | dev 67 |
-| C19 | `StoreOperation WAIT_FRESH` can report a replica as fresh when its data may not be served: it checks only the `INCOMPATIBLE` state, not the mark on the snapshot, so after a failed rebuild the read that follows is refused. The product owner asked on 6 December 2026 for the fix before the P3.8 plan; in work. | Before P3.8 | dev 75 |
+| C19 | `StoreOperation WAIT_FRESH` can report a replica as fresh when its data may not be served: it checks only the `INCOMPATIBLE` state, not the mark on the snapshot, so after a failed rebuild the read that follows is refused. **Closed:** fixed before P3.8. A group whose current snapshot is marked not served, or that is `INCOMPATIBLE`, is never fresh; `WAIT_FRESH` requests the rebuild as "Refresh now" does, and a rebuild that does not commit fails the step with the stored reason. Tested on PostgreSQL, Oracle and SQL Server, by the build's report. | Before P3.8 | dev 75 |
+| C20 | A member's validation result is not recorded during a refresh, so the `validation` field of the refresh history in REST is always empty. The Replicas page will show no validation result until this is built. To do: write the result (shrink check, schema hash, counts) when the refresh validates a member. Open. | No phase named | dev 77 |
 
 ---
 
@@ -172,16 +173,17 @@ These work as described. Each was accepted or simply recorded. The pass decides 
 
 | # | Gap | Source |
 |---|---|---|
-| D1 | P3.6 gate on the plain WAR, PostgreSQL and Oracle: running, not reported. The Oracle run needs the Oracle driver available to the engine on the test Server. | dev 65.1 |
+| D1 | **Closed.** P3.6 gate on the plain WAR, PostgreSQL and Oracle: passed, by the build's report; its tests are part of the replica gate that has passed since (D23, D24, D26). | dev 65.1 |
 | D2 | Database replica whose connection file holds `${…}` references. | report 6 Dec |
-| D3 | Column lookup on the Server for a database replica: covered only by the gate test of D1. | report 6 Dec |
+| D3 | Column lookup on the Server for a database replica: covered only by the gate test of D1, which passed. | report 6 Dec |
 | D4 | A database replica on the obfuscated WAR. Column types are found by reflection, so obfuscation can break it. | dev 65.2 |
-| D5 | The delta bound with Server and worker in different time zones: built on 6 December and tested on PostgreSQL, Oracle and SQL Server as sources. The gate has not run on that commit yet. | dev 65.5 |
+| D5 | The delta bound with Server and worker in different time zones: built on 6 December and tested on PostgreSQL, Oracle and SQL Server as sources. The replica gate has passed on later commits (D24, D26). | dev 65.5 |
 | D25 | **Closed 6 December 2026.** An Oracle test run was stopped part-way during P3.7b and was suspected of leaving test tables in the Oracle test database. A check showed it left none. One older leftover, a complete test catalog of 17 tables from 4 December, was dropped with the product owner's consent. | dev 76 |
 | D22 | MySQL and MariaDB as sources of a database replica with a date or timestamp change column: unit-tested only, no such server was available. Not verified: that the driver accepts the bound as written, that the highest value reads back correctly, and how the driver reads the columns of a query source (with default settings it may run the whole query to do so). MariaDB's own driver is not bundled. | report 6 Dec |
 | D21 | The wall-clock opt-in for timestamp change columns (B45) can be tested only by forcing its path against PostgreSQL. No Snowflake, SAP HANA or DB2 source is available for testing, and it is not known which of their drivers accept the JDBC timestamp escape the bound is written with. | reports 6 Dec |
 | D6 | The replica gate tests were not run again after the rollback refusal was added in P3.5; the live suites cover it. | report 6 Dec |
 | D7 | The P3 work on a cluster. The last cluster runs were at the P2 gate; every P3 run used a single node, and no cluster test covers replicas. | F12 |
+| D26 | **Closed 7 December 2026.** P3.8, REST for replicas, on the plain WAR, PostgreSQL and Oracle, by the build's report: the 39 existing replica gate tests passed and the new REST gate test passed 4 of 4. The gate found two faults, both fixed: the new controller was not registered with the store's REST servlet, and a gate test defined a delta replica without its full-refresh schedule. The last REST gate run used the WAR of the commit before, as only the test changed after it. The live suite passed on PostgreSQL, Oracle and SQL Server except one fault in the new REST live test; after its fix that test passed 7 of 7 on each, and the full suite was not repeated. Not run: the gate on SQL Server (D15) and on the obfuscated WAR (D4). | report 7 Dec |
 | D24 | **Closed 6 December 2026.** P3.7b, the fix of deviation 73 (A25, A26): the full replica gate passed 39 of 39 on PostgreSQL and Oracle, with a new gate test for a marked replica that is not served, and the live suite passed on PostgreSQL, Oracle and SQL Server, by the build's report. Not run: the gate on SQL Server (D15) and on the obfuscated WAR (D4). | report 6 Dec |
 | D23 | **Closed 6 December 2026.** P3.7 gate on the plain WAR, PostgreSQL and Oracle. Two runs passed 37 of 38: the first failure was in the setup of the new security test, the second a real gap (a default reader could not find the replica's namespace through REST, B47). With P3.7b the full replica gate passed 39 of 39 on both databases, by the build's report. | reports 6 Dec |
 
