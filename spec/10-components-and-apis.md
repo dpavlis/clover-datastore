@@ -434,10 +434,21 @@ retention: { field: event_date, deleteAfter: P5Y }
 - **No dead ends.** A link or an action is shown only to a user who may follow it.
 - **Destructive actions confirm.** The confirmation names the object and says what is lost.
 
+**Forms and dialogs** (*added* by the product owner on 7 December 2026, from his review of the Replicas page)
+
+- **Units.** Every number field shows its unit, either as a choice beside the field ("seconds", "days") or as text after it ("20 %", "3 snapshots"). A choice of units always shows a value: the usual unit of the field while the field is empty.
+- **Example values.** An empty field shows an example of what to enter, such as `22:00` for a time or a full `sandbox://` address for a file.
+- **Widths fit the value.** A field is as wide as its values need, not as wide as the dialog: a time field is short, a choice of a few words is narrow. Fields side by side never overlap.
+- **Sandbox files.** A field that takes a file of a sandbox has a *Browse* button beside it. The picker lists the sandboxes and their files through the Server's existing APIs, offers only the kinds of file the field accepts, and has a filter. It is a Vue component, not a JSF dialog.
+- **Guided forms.** Each step of a form in steps says what the step is for, and each field has a hint.
+- **Text and links in one line.** A link beside text sits on the same line and the same baseline as the text.
+
 **Building and testing**
 
 - **Console components first.** A page uses the components of the Console's own library and looks like the Data Manager and Data Sets pages. A new component is built only where none fits. The DevExtreme grid is not used.
 - **Each rule has a test.** Wording and formatting are covered by unit tests of the components. Layout is covered by a Selenium check of the page's own content at 1280 px. The gate report of a phase with pages says which rules were checked and how ([§14.6](14-implementation-plan.md#146-the-phase-gate)).
+- **Review by another.** Each new page is reviewed on a running Server by an agent or a person other than its builder, against these rules.
+- **Code.** A line of frontend code is at most 100 characters long, except a single text of the translation file.
 
 ---
 
