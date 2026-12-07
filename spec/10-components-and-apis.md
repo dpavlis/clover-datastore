@@ -426,7 +426,9 @@ retention: { field: event_date, deleteAfter: P5Y }
 
 **Layout and states**
 
-- **Fit the window.** A page does not scroll sideways in a window 1280 px wide, and a dialog fits a window 800 px high.
+- **Fit the window.** The page's own content fits a window 1280 px wide: every column and control can be reached without scrolling sideways. A dialog fits a window 800 px high.
+  - The rule is about the content of the page, not the frame around it. The Console's theme gives every page a minimum width of 1300 px, so the whole document scrolls by 20 px at 1280 px; that is outside the store and is not counted.
+  - The Selenium check therefore measures the page's own area, with the Console menu open.
 - **Four states.** Every list tells apart: loading, no data, an error, and no access.
 - **Failures explain themselves.** Wherever a failed state is shown, its reason is shown with it. The message says in plain words what happened and what the user can do, and names no internal table, patch or class.
 - **No dead ends.** A link or an action is shown only to a user who may follow it.
@@ -435,7 +437,7 @@ retention: { field: event_date, deleteAfter: P5Y }
 **Building and testing**
 
 - **Console components first.** A page uses the components of the Console's own library and looks like the Data Manager and Data Sets pages. A new component is built only where none fits. The DevExtreme grid is not used.
-- **Each rule has a test.** Wording and formatting are covered by unit tests of the components. Layout is covered by a Selenium check at 1280 px. The gate report of a phase with pages says which rules were checked and how ([§14.6](14-implementation-plan.md#146-the-phase-gate)).
+- **Each rule has a test.** Wording and formatting are covered by unit tests of the components. Layout is covered by a Selenium check of the page's own content at 1280 px. The gate report of a phase with pages says which rules were checked and how ([§14.6](14-implementation-plan.md#146-the-phase-gate)).
 
 ---
 
