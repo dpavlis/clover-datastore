@@ -26,6 +26,7 @@ flowchart LR
 - **One orchestrating agent** owns the plan. It reads the spec, prepares each work package, hands it to a coding subagent, reviews the result, and runs the gates.
 - **A work package** is one subagent run: a bounded change with its own unit tests, small enough to review in one sitting. The tables below give each package an id (`P1.4`), the place in the code, the spec sections that define it, and a model.
 - **A gate** closes a phase. The Server is built from the branch, deployed, and tested against the exit criteria of [§11](11-phasing.md#11-phasing). Failures are debugged and fixed before the next phase starts ([§14.6](#146-the-phase-gate)).
+- **Web pages follow one set of rules** in every phase ([§10.9](10-components-and-apis.md#109-rules-for-every-web-page-d63), D63). The orchestrator puts them into the brief of each work package that builds or reviews a page, and the gate checks them.
 - P2 and P3 do not depend on each other ([§11](11-phasing.md#11-phasing)). They are built **one after the other, P2 first**, on the same branch, because both change the catalog and the maintenance task. Running them at the same time would need two branches and a merge of database patches.
 - **The order after P3** (*decided* by the product owner on 6 December 2026): P7, then P8, then P4, then P5. P7 needs nothing from P4 or P5 ([§11](11-phasing.md#11-phasing)), and it gives the product owner a Console to work with and test the store before the Wrangler integration is built.
   - P8 stays optional and is built only when asked for. When it is built, it follows P7 and comes before P4, because the API it needs for the catalog is the REST of P7.1 ([§14.15](#1415-p8-designer-optional)).
@@ -363,7 +364,7 @@ Left open on purpose: the guard against overlapping maintenance runs (D61), and 
 | P3.6 | Database replicas: connection plus table or query, the generated `DBInputTable → StoreWriter` graph, `delta.changeColumn` | `S/datastore/replica/` | [§8.11](08-replicas.md#811-database-replicas-d44), D44 | Sonnet |
 | P3.7 | Replica security and the licence limit `maxDataStoreReplicas`; library configuration change and library upgrade marking replicas `INCOMPATIBLE` | `S/datastore/replica/`, `S/library/LibraryManager` | [§8.3](08-replicas.md#83-identity-and-parameters), [§8.8](08-replicas.md#88-security), [§5.8](05-architecture.md#58-licensing), D38 | Opus |
 | P3.8 | REST for replicas: list, detail, refresh, purge, pause, resume, snapshots. The list is filtered to what the caller can read, a reader gets the reduced row, and refresh reasons that name a member the caller cannot read are replaced ([§8.10](08-replicas.md#810-management-in-the-server-console-d41)). | OpenAPI file, `S/api/restdatastore/v1` | [§10](10-components-and-apis.md#10-components-and-apis), D41 | Sonnet |
-| P3.9 | Replicas page in the Server Console, with the preview component for the first 100 rows of a replica ([§10.6](10-components-and-apis.md#106-server-console-data-store-pages)) | `cloverdx.frontend/cloverdx.webapps/src/server/data-store/`, after `src/server/data-sets` | [§8.10](08-replicas.md#810-management-in-the-server-console-d41), D41 | Sonnet |
+| P3.9 | Replicas page in the Server Console, with the preview component for the first 100 rows of a replica ([§10.6](10-components-and-apis.md#106-server-console-data-store-pages)) | `cloverdx.frontend/cloverdx.webapps/src/server/data-store/`, after `src/server/data-sets` | [§8.10](08-replicas.md#810-management-in-the-server-console-d41), [§10.9](10-components-and-apis.md#109-rules-for-every-web-page-d63), D41, D63 | Sonnet |
 | P3.10 | Reference Xero library, written as the worked example for connector authors: *Contacts* with a delta and an overlap, *Invoices* and *Invoice lines* as a group with `delta.groupKey`, one report as a FULL-only replica | A library project, with its OAuth2 connection in the library configuration | [§8.2](08-replicas.md#82-two-layers-connector-capability-and-replica-instance), [§8.4](08-replicas.md#84-refresh), [§8.12](08-replicas.md#812-check-against-a-second-source-xero) | Opus |
 
 Order: P3.1 → P3.2 → P3.4 → P3.3 → P3.5 and P3.6 → P3.7 → P3.8 → P3.9, with P3.10 started after P3.3 fixes the subgraph contract.
@@ -472,7 +473,7 @@ Frontend packages follow the repository's frontend conventions: Vitest tests nex
 
 A Selenium test of the store must fail, not be skipped, when the gate's Server has the store switched on and offers no tab. The gate report gives the number of skipped tests.
 
-The orchestrator also opens every page of the app once in a browser and looks at it: layout, empty states, and error messages for a user without rights. This is written into the gate report as a manual check.
+The orchestrator also opens every page of the app once in a browser and looks at it against the rules of [§10.9](10-components-and-apis.md#109-rules-for-every-web-page-d63): layout at 1280 px, sorting and filters, wording, the four states, and error messages for a user without rights. This is written into the gate report as a manual check.
 
 ## 14.15 P8: Designer (optional)
 

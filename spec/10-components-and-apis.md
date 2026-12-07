@@ -254,7 +254,7 @@ Phase P6. The tools give an AI assistant the same access a REST client has, as t
 
 Phase P7. A *Data Store* entry in the Server Console menu, beside *Data Sets*, shown to holders of `data_store_use`. It is the embedded `data-store` web app that already holds the Replicas page ([§8.10](08-replicas.md#810-management-in-the-server-console-d41)). The design review proposed more than this; what is listed here is the first version.
 
-**The menu.** The *Data Store* section of the Console menu has three entries. All three are Vue pages of the one web app, built like the newer pages of the Console.
+**The menu.** The *Data Store* section of the Console menu has three entries. All three are Vue pages of the one web app, built like the newer pages of the Console and after the rules of [§10.9](#109-rules-for-every-web-page-d63).
 
 | Entry | Page | Shown to | Phase |
 |---|---|---|---|
@@ -309,7 +309,7 @@ The tabs of one dataset:
 - **Which rows.** In the order of the key, where the dataset has one. Without a key the order is the database's and can differ between two previews; the preview says so. Run datasets usually have no key.
 - **Wide values.** A long string or a binary value is cut in its cell, and the full value is shown on demand.
 - **Nothing to show.** A replica that is only configured, or whose snapshot may not be served ([§8.3](08-replicas.md#83-identity-and-parameters)), shows the reason and no rows. So does a run namespace whose data was dropped, or whose tree is still running; the reason comes from the description of the run namespace, not from the refused read.
-- **Read-only.** No sorting, filtering or editing; for those the user opens the dataset in the catalog browser.
+- **Read-only.** No filtering or editing; for those the user opens the dataset in the catalog browser. The columns can be sorted, and the preview says that this orders only the 100 rows shown ([§10.9](#109-rules-for-every-web-page-d63)).
 
 **API tokens.** A page listing the caller's tokens, and for a `data_store_admin` everyone's: create with expiry and limits, show the secret once, revoke (D34).
 
@@ -397,6 +397,45 @@ retention: { field: event_date, deleteAfter: P5Y }
 - A retention rule needs an index on its field. Setting the rule creates one if none exists.
 - Not for run datasets, whose lifetime is the tree's ([§7.3](07-run-namespaces.md#73-dataset-lifetimes-inside-a-run-namespace)), nor for replicas, whose content is the source's ([§8.7](08-replicas.md#87-retention)).
 - **Archiving is not in this version.** The original document also described moving rows to a history table before deleting them (`archiveAfter`). That is left to P5, where it can use native partitioning. Until then, a job that needs the old rows copies them with `INSERT INTO … SELECT` before they expire.
+
+## 10.9 Rules for every web page (D63)
+
+*Decided* by the product owner on 7 December 2026. The rules hold for the whole project: every page and dialog of a web interface built for the Data Store, in the Server Console, in Wrangler and in any later web app. They bind the agents that build the pages and the agents that review them. A page that cannot meet a rule says where and why in the report of its work package.
+
+**Tables**
+
+- **Sorting.** Every table can be sorted by any of its columns, ascending and descending, by a click on the column header. The header shows the current order.
+  - The order follows the value, not the text shown: sizes, dates and durations sort by their amount.
+  - Where a table shows only part of the data, sorting either runs on the Server over all rows, or the table says that it orders only the rows shown.
+- **Filter.** A table that is expected to hold many rows has a simple filter.
+  - The table shows how many rows match, such as "12 of 240".
+  - A filter that matches nothing has its own message, so it is not mistaken for a table without data.
+
+**Words and values**
+
+- **Plain words.** Labels are words a user understands, not constants or codes. The same holds for values:
+  - a schedule is given in words ("Every day at 04:00"), not as a cron expression
+  - a duration as "10 seconds", not `PT10S`
+  - a date and time in the user's time zone and format
+  - a number with its unit
+  - a state, kind or mode as words, not as its code
+- **Hover.** A hover text gives information that is not already on the screen. If there is nothing to add, there is no hover text.
+  - The raw value behind a readable one (the cron expression, the code, the exact time) is a good hover text.
+  - Two cases are allowed although they repeat: the full text of a value cut by its column, and the name of a button that shows only an icon.
+  - Nothing a user needs is given only in a hover text, since keyboard and touch users do not get it.
+
+**Layout and states**
+
+- **Fit the window.** A page does not scroll sideways in a window 1280 px wide, and a dialog fits a window 800 px high.
+- **Four states.** Every list tells apart: loading, no data, an error, and no access.
+- **Failures explain themselves.** Wherever a failed state is shown, its reason is shown with it. The message says in plain words what happened and what the user can do, and names no internal table, patch or class.
+- **No dead ends.** A link or an action is shown only to a user who may follow it.
+- **Destructive actions confirm.** The confirmation names the object and says what is lost.
+
+**Building and testing**
+
+- **Console components first.** A page uses the components of the Console's own library and looks like the Data Manager and Data Sets pages. A new component is built only where none fits. The DevExtreme grid is not used.
+- **Each rule has a test.** Wording and formatting are covered by unit tests of the components. Layout is covered by a Selenium check at 1280 px. The gate report of a phase with pages says which rules were checked and how ([§14.6](14-implementation-plan.md#146-the-phase-gate)).
 
 ---
 
