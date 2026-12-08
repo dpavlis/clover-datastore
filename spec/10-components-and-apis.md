@@ -110,6 +110,8 @@ datastore.rest.defaultRateLimit=
 | A cut result of `/query` | Two optional fields of the request. `maxRows` makes the Server return the first rows and set `truncated` in the answer when there are more; without it an oversized result is refused, as before. `readOnly` makes the Server refuse anything but a `SELECT`. Existing callers see no difference. | *Planned*, P7.1b |
 | Catalog, access and storage | A namespace's dataset list, grants and row policies, storage detail, truncate and drop. | *Planned*, P7.1b and P7.1c |
 
+**Per-user attributes (D66, *planned*, after P7).** Routes for the mapping that row policies read ([§5.6](05-architecture.md#56-security)): list the attributes of a prefix; read, set and remove the values of one user for one attribute; replace the whole mapping of one attribute in one atomic call. They need `data_store_admin` or the right to manage that prefix, and each change is audited. The paths are fixed with the package.
+
 ## 10.2 SQL scope (D42)
 
 **D42 (proposed, [issue #3](https://github.com/dpavlis/clover-datastore/issues/3)). Dataset SQL is full SQL over store datasets, not a restricted query form.** A developer who knows SQL on PostgreSQL, Oracle or SQL Server should be able to write the query they would write there. The same language is accepted by `StoreQuery`, REST `/query` and the MCP tools `store_query` and `store_insert`.

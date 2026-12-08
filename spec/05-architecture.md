@@ -295,8 +295,11 @@ Rules as built in P1:
 - `user.groups` (with `IN`)
 - user properties (`user.property.<name>`). The Server user has no free-form properties, so the names are `firstName`, `lastName`, `email` and `domain`.
 - for a run, its sandbox and job file (`run.sandbox`, `run.jobFile`)
+- *planned* (D66): the date and time of the Server (`system.today`, `system.now`), and per-user attributes (`user.attributes.<prefix>.<name>`, with `IN`); see below
 
 Example: `region IN user.groups OR owner = user.name`.
+
+A policy takes its values only from the Server's own records of the user and the run. A parameter of the graph or job and a value sent with a REST request are refused in a policy, because the author of the job or the caller controls them. A caller's own filter is added to the policy with `AND` and can only narrow the result.
 
 Rules (D46, proposed):
 
@@ -307,6 +310,21 @@ Rules (D46, proposed):
 - Policies filter reads. A write is governed by `WRITE` alone. An upsert or delete by key does not tell the caller whether a row they cannot read exists.
 
 The policy is compiled below every scan: in a structured read it is added to the filter with `AND`, and in dataset SQL it is placed under the scan of its dataset ([§10.2](10-components-and-apis.md#102-sql-scope-d42)).
+
+**Per-user attributes and system values in a policy (D66, *decided* 8 December 2026, *planned*).** A policy often needs a value that belongs to the user and is neither their name nor a group: the regions of a salesperson, the cost centres of a controller. Server groups named after the values work for a few values and do not scale, and an application cannot maintain them.
+
+- **The mapping.** The store keeps one system-wide mapping of user, attribute name and values. An attribute has zero or more values per user. A policy reads it as a list: `region IN user.attributes.pricing.region`.
+- **Scoped names.** An attribute name has a prefix and a name (`pricing.region`). The prefix keeps two applications from using the same name for different things, and it is the unit of the right to maintain attributes.
+- **Who maintains it.** A `data_store_admin`, and any user or service account granted the right to manage the attributes of one prefix. That right is apart from store administration, so that an application can maintain its own mapping and nothing else. Every change is written to the audit.
+- **Through REST** ([§10.1](10-components-and-apis.md#101-rest-for-applications-d34)): read, set and remove one user's values, and replace the whole mapping of one attribute in one call, which readers see either as before or as after.
+- **Effect.** A change applies from the next statement. A statement that is running keeps the values it started with.
+- **No value, no rows.** A user with no value for the attribute gets an empty list, and the condition is false for them. A missing mapping therefore closes access; it never opens it.
+- **A user who sees everything** is written in the policy as a condition of its own, for example `region IN user.attributes.pricing.region OR 'pricing-all' IN user.groups`. There is no wildcard value, because it could be a real value of the data.
+- **From the Data Manager.** The mapping may come from a Data Manager data set that a steward maintains. It is taken over by an explicit refresh, not read live. The first form is a job that reads the data set and replaces the mapping through the REST call; a setting on the attribute that names its data set, with a *Refresh* action, may follow.
+- **Date and time.** `system.today` and `system.now` are fixed for one statement. Which time zone `system.today` uses is to be settled with the package.
+- **Not built.** A lookup into another dataset by a subquery in a policy. The attributes cover the case, and work the same in a structured read and in dataset SQL, because the values are bound as a plain list.
+
+To settle with the package: the limit on the values of one attribute per user (suggested: 1,000, the limit of an `IN` list on Oracle), whether the mapping is kept by user name or by the Server's user id, a Data Manager that runs on another Server, who may start a refresh, rows that name an unknown user, and a refresh that would leave an attribute empty.
 
 **Run namespaces bypass object ACL, not row policy.** Inside its own run namespace a job tree is `ADMIN`. Data read *from* shared namespaces keeps its row policy even after being copied into the run namespace, because the policy was applied when it was read. Publishing *out* requires `MANAGE` on the target namespace.
 

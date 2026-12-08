@@ -290,7 +290,7 @@ Who may read a replica follows from who could already get the same data live:
   - For a `JOB` replica, the readers of the feeding job's sandbox are not the answer: who may read a job's source and who may see its output are different questions, and the job can move.
   - The Replicas page marks, for an admin, a replica that nobody but admins can read ([§8.10](#810-management-in-the-server-console-d41)), so that a closed replica is not taken for a broken one.
 - **Wider grants are explicit.** The admin UI warns that replica readers bypass the source system's own visibility rules, such as Salesforce sharing rules.
-- **Row policy narrows** where needed, for example `OwnerId IN user.attributes.sfUserIds`.
+- **Row policy narrows** where needed, for example `OwnerId IN user.attributes.sf.userIds`, with a per-user attribute ([§5.6](05-architecture.md#56-security), D66, *planned*).
 - **Connectors that use the caller's own credentials** (a per-user OAuth token, for example) make the source output user-specific. They are **not replicable** in the first release. Per-principal replicas (one private copy per user) are a possible later extension.
 - **Refresh principal.** The replica runs as a named user, typically a service account, with execute permission on the connector and `MANAGE` on the replica. Credentials come from the library's parameters or secrets, as for any job.
 

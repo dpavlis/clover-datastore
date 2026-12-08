@@ -30,6 +30,7 @@ flowchart LR
 - P2 and P3 do not depend on each other ([§11](11-phasing.md#11-phasing)). They are built **one after the other, P2 first**, on the same branch, because both change the catalog and the maintenance task. Running them at the same time would need two branches and a merge of database patches.
 - **The order after P3** (*decided* by the product owner on 6 December 2026): P7, then P8, then P4, then P5. P7 needs nothing from P4 or P5 ([§11](11-phasing.md#11-phasing)), and it gives the product owner a Console to work with and test the store before the Wrangler integration is built.
   - P8 stays optional and is built only when asked for. When it is built, it follows P7 and comes before P4, because the API it needs for the catalog is the REST of P7.1 ([§14.15](#1415-p8-designer-optional)).
+  - P9, the values of row policies (D66, added 8 December 2026), is a package of its own after the P7 gate ([§14.17](#1417-p9-row-policy-values)). Its place relative to P8 and P4 is not decided.
   - P6 has no fixed place. It needs nothing from P4, P5 or P7 and can be built at any point after Gate P3, when the product owner asks for it.
   - The chapters below keep the order of the phase numbers.
   - After P4 the Console gets a second pass for what Wrangler adds to it: replica requests and their approval (P4.3) and staged file datasets (P4.5).
@@ -507,6 +508,10 @@ Settled before Step 0: the commit rule, the Tomcat installation, and the Postgre
 | 7 | The bound for an Oracle `INSERT` that waits on an uncommitted key (D57) | Before Oracle is declared supported |
 | 8 | A second tablespace on the PostgreSQL and the Oracle test database, to run `datastore.data.tablespace` (D62) with a tablespace that is not the default | Before the key is documented for customers |
 | 9 | `datastore.run.schema` on Oracle: refuse the key at start, or document the `ANY` privileges it needs ([§7.11](07-run-namespaces.md#711-physical-storage)). A start check for the key on every database | Before Oracle is declared supported |
+
+## 14.17 P9: row policy values
+
+Added on 8 December 2026 (D66). A package of its own after the P7 gate: per-user attributes with scoped names, their right and REST routes, `system.today` and `system.now`, and the job that fills an attribute from a Data Manager data set ([§5.6](05-architecture.md#56-security)). Its exit criteria are in [§11](11-phasing.md#11-phasing). Before it starts, the orchestrator writes its work packages in the style of this chapter and settles the points that §5.6 leaves open; the product owner approves them. It has its own gate by [§14.6](#146-the-phase-gate).
 
 ---
 

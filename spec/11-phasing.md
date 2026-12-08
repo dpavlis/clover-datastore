@@ -13,6 +13,7 @@ flowchart LR
   P2 --> P7["P7 · Server Console<br/>catalog browser, data view with query box,<br/>access, API tokens"]
   P3 --> P7
   P7 --> P8["P8 · Designer (optional)<br/>dataset picker,<br/>StoreQuery validation"]
+  P7 --> P9["P9 · Row policy values<br/>per-user attributes with REST,<br/>system date and time"]
 ```
 
 **What each phase needs from the others** (re-checked 1 December 2026):
@@ -26,6 +27,7 @@ flowchart LR
 | P6 | P1, and P3 for the two replica tools | The MCP tools call the services behind the REST API ([§10.5](10-components-and-apis.md#105-mcp-tools)) |
 | P7 | P1, P2 and P3 | The catalog browser shows shared, scratch, kept run and replica namespaces, and lives in the web app that P3 creates for the Replicas page ([§10.6](10-components-and-apis.md#106-server-console-data-store-pages)) |
 | P8 | P1 | Optional. Nothing depends on it ([§10.7](10-components-and-apis.md#107-designer-optional)). |
+| P9 | P1; placed after P7 by decision | Per-user attributes and system values for row policies (D66, [§5.6](05-architecture.md#56-security)). It changes the policy parser and adds a catalog table and REST routes of P1. A Console page for the mapping, if one is wanted, belongs with the P7 pages. |
 
 P2 and P3 can be built in parallel. P6 and P7 need nothing from P4 or P5. The order of building after P3 was *decided* on 6 December 2026: P7, then P8 if it is asked for, then P4 and P5, with P6 at any point after P3 when it is asked for ([§14.1](14-implementation-plan.md#141-how-the-work-is-organised)). The Console comes first so that the store can be worked with and tested by hand before the Wrangler integration is built. Four changes came out of the re-check:
 
@@ -46,7 +48,7 @@ P2 and P3 can be built in parallel. P6 and P7 need nothing from P4 or P5. The or
 | After P2 | Done | The lease executors moved out of the engine (D58); loads batch by size (D59); the Oracle load was made fast enough; the first test of the obfuscated build found and fixed two defects (D60). |
 | P3 | Accepted 7 December 2026 | The gate passed on PostgreSQL, single node and two-node cluster, with the Selenium tests of the Replicas page and of the *Data* tab on Firefox, and the live Xero test. By decision of the product owner this gate ran without Oracle, without the obfuscated build and without the load benchmark. Not verified at the final commit: Oracle, the obfuscated build, live SQL Server, MySQL and MariaDB as sources, and the web app in the release bundle. |
 | P7 | In progress | P7.1a, the REST routes for a root run's namespace, is built. |
-| P4, P5, P6, P8 | Not started | |
+| P4, P5, P6, P8, P9 | Not started | P9 was added on 8 December 2026 (D66). |
 
 What the build changed in the design is written into the chapters and listed as D50 to D62 in [§12](12-decisions.md#12-decision-register).
 
@@ -133,6 +135,13 @@ Exit criteria per phase:
   - Editing a description in the Console marks it `USER`, and a later job does not overwrite it (D43).
   - A new API token is shown once. After it is revoked, a REST call with it is refused.
   - Truncate and drop list the leases they wait for.
+- **P9**:
+  - A policy `region IN user.attributes.pricing.region` gives each of two users their own rows, in a structured read from a graph, through REST `/records` and in dataset SQL with a join. A user with no value reads no rows.
+  - Replacing the mapping of one attribute through REST takes effect on the next statement, and a read that pages across the change sees one mapping.
+  - A holder of the right for the prefix `pricing` can change `pricing.region` and is refused on another prefix. Each change is in the audit.
+  - A policy with `system.today` moves its window with the Server's date, and gives the same rows on all three databases.
+  - A policy that names a graph parameter or a request value is refused when it is saved.
+  - A job that reads a Data Manager data set and replaces the mapping changes what the users see, and rows that name an unknown user are reported.
 - **P8** (optional):
   - The picker lists the namespaces and datasets the Designer user can read, with descriptions. Choosing one fills the attribute, and the component's metadata follows from the catalog.
   - *Validate* on a `StoreQuery` reports an error with its position, sets the output metadata of a valid statement, and shows the *not portable* mark.
