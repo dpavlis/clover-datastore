@@ -498,7 +498,15 @@ The packages below were rewritten on 8 December 2026 for D68, *decided* the same
 | P8.6 | Design-time checks of `StoreWriter`, metadata offered for its input, a dataset's schema saved as a metadata file | The component's `checkConfig`, `cloveretl.gui.commercial` | [§10.7](10-components-and-apis.md#107-designer) | Sonnet |
 | P8.7 | The index editor and the form for the `definition` of `StoreOperation` | `cloveretl.gui.commercial` | [§10.7](10-components-and-apis.md#107-designer), [§10.8](10-components-and-apis.md#108-dataset-definition-and-its-changes) | Sonnet |
 
-P8.7 can be left for later without harm to the rest. To settle when the phase starts: the text forms that the sort and time interval editors write, compared with what the components read; and which of the Designer's data viewers the preview can use.
+**Decided on 8 December 2026**, on the build's plan for the phase:
+
+- The components accept the text forms of the sort and time interval editors beside their own, and the parameter editor of the store writes plain lines without changing the shared editor ([§10.7](10-components-and-apis.md#107-designer)).
+- P8.7 stays in P8 and is done last.
+- P8 is built on a branch of its own until the P7 gate is accepted, and is merged then.
+- The product owner runs the two checks that need a running Designer: the graph built by hand before the phase, and the manual check at the gate.
+- P8.1 and the components' parsing changes are built side by side; the editors follow one at a time, because they share the component descriptors.
+
+The preview uses the Designer's grid data dialog, fed by a new web service operation.
 
 **Gate P8.** Designer code is Eclipse PDE code and has weak automated coverage for dialogs. The logic behind the dialog (loading the tree, filling the attribute, mapping validation errors) is unit-tested in `cloveretl.gui/test`. The criteria of [§11](11-phasing.md#11-phasing) P8 are then checked by hand in a Designer started from the branch against the Server under test, and the steps and results are written into the gate report. If the agent cannot start a Designer, it says so, and the product owner runs this check.
 
