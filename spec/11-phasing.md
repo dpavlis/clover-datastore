@@ -14,6 +14,7 @@ flowchart LR
   P3 --> P7
   P7 --> P8["P8 · Designer (optional)<br/>dataset picker,<br/>StoreQuery validation"]
   P7 --> P9["P9 · Row policy values<br/>per-user attributes with REST,<br/>system date and time"]
+  P7 --> P10["P10 · Definitions as files (proposed)<br/>definition file per namespace, plan + apply,<br/>namespace lock, origin and drift"]
 ```
 
 **What each phase needs from the others** (re-checked 1 December 2026):
@@ -28,6 +29,7 @@ flowchart LR
 | P7 | P1, P2 and P3 | The catalog browser shows shared, scratch, kept run and replica namespaces, and lives in the web app that P3 creates for the Replicas page ([§10.6](10-components-and-apis.md#106-server-console-data-store-pages)) |
 | P8 | P1 | Optional. Nothing depends on it ([§10.7](10-components-and-apis.md#107-designer-optional)). |
 | P9 | P1; placed after P7 by decision | Per-user attributes and system values for row policies (D66, [§5.6](05-architecture.md#56-security)). It changes the policy parser and adds a catalog table and REST routes of P1. A Console page for the mapping, if one is wanted, belongs with the P7 pages. |
+| P10 | P1 and P3; placed after P7 | Definitions as files (D67, *proposed*, [§6.4](06-namespaces.md#64-definitions-as-files-d67-proposed)). It reads and changes the catalog of P1 and the replica definitions of P3, extends the configuration export, and shows origin and drift on the Console pages of P7. If P9 is built first, the names of per-user attributes are part of the file. |
 
 P2 and P3 can be built in parallel. P6 and P7 need nothing from P4 or P5. The order of building after P3 was *decided* on 6 December 2026: P7, then P8 if it is asked for, then P4 and P5, with P6 at any point after P3 when it is asked for ([§14.1](14-implementation-plan.md#141-how-the-work-is-organised)). The Console comes first so that the store can be worked with and tested by hand before the Wrangler integration is built. Four changes came out of the re-check:
 
@@ -49,6 +51,7 @@ P2 and P3 can be built in parallel. P6 and P7 need nothing from P4 or P5. The or
 | P3 | Accepted 7 December 2026 | The gate passed on PostgreSQL, single node and two-node cluster, with the Selenium tests of the Replicas page and of the *Data* tab on Firefox, and the live Xero test. By decision of the product owner this gate ran without Oracle, without the obfuscated build and without the load benchmark. Not verified at the final commit: Oracle, the obfuscated build, live SQL Server, MySQL and MariaDB as sources, and the web app in the release bundle. |
 | P7 | In progress | P7.1a, the REST routes for a root run's namespace, is built. |
 | P4, P5, P6, P8, P9 | Not started | P9 was added on 8 December 2026 (D66). |
+| P10 | Proposed, not started | Added on 8 December 2026 as a proposal (D67); not yet decided. |
 
 What the build changed in the design is written into the chapters and listed as D50 to D62 in [§12](12-decisions.md#12-decision-register).
 
@@ -142,6 +145,15 @@ Exit criteria per phase:
   - A policy with `system.today` moves its window with the Server's date, and gives the same rows on all three databases.
   - A policy that names a graph parameter or a request value is refused when it is saved.
   - A job that reads a Data Manager data set and replaces the mapping changes what the users see, and rows that name an unknown user are reported.
+- **P10** (*proposed*, D67):
+  - Export on a development Server writes the definition file of a namespace with datasets, a row policy and a database replica. Applied on a second, empty Server, it gives the same catalog there, and a second apply changes nothing.
+  - The same file works on both Servers with a different schedule and refresh user, taken from each sandbox's parameters. A reference without a value refuses the file and names the parameter.
+  - Plan lists an added field, a changed retention and a new index, and changes nothing. Apply makes them, and the rows of the dataset are as before.
+  - A file that no longer holds a field or a dataset leaves both in place and reports them. With the removal named in the file, the plan marks data loss and apply removes them.
+  - On a locked namespace, a change of definition is refused from the Console, REST, `StoreOperation` and `createIfMissing` for a missing dataset. Writing rows, a refresh, a rollback and `createIfMissing` for an existing dataset work.
+  - A removed row policy is shown apart in the plan, and a new dataset with a policy is never readable without it.
+  - The namespace shows the file, its version, the user and the time of the last apply, and the audit holds the apply with its changes. After a change in the catalog of an unlocked namespace, and after a change of the file, the Server shows the drift with the differences.
+  - The Server's configuration export carries the same definitions, and its import follows the same rules as apply.
 - **P8** (optional):
   - The picker lists the namespaces and datasets the Designer user can read, with descriptions. Choosing one fills the attribute, and the component's metadata follows from the catalog.
   - *Validate* on a `StoreQuery` reports an error with its position, sets the output metadata of a valid statement, and shows the *not portable* mark.

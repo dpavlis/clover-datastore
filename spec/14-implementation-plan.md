@@ -31,6 +31,7 @@ flowchart LR
 - **The order after P3** (*decided* by the product owner on 6 December 2026): P7, then P8, then P4, then P5. P7 needs nothing from P4 or P5 ([§11](11-phasing.md#11-phasing)), and it gives the product owner a Console to work with and test the store before the Wrangler integration is built.
   - P8 stays optional and is built only when asked for. When it is built, it follows P7 and comes before P4, because the API it needs for the catalog is the REST of P7.1 ([§14.15](#1415-p8-designer-optional)).
   - P9, the values of row policies (D66, added 8 December 2026), is a package of its own after the P7 gate ([§14.17](#1417-p9-row-policy-values)). Its place relative to P8 and P4 is not decided.
+  - P10, definitions as files (D67, *proposed* 8 December 2026), is a package of its own after the P7 gate ([§14.18](#1418-p10-definitions-as-files)). It is not decided, and neither is its place.
   - P6 has no fixed place. It needs nothing from P4, P5 or P7 and can be built at any point after Gate P3, when the product owner asks for it.
   - The chapters below keep the order of the phase numbers.
   - After P4 the Console gets a second pass for what Wrangler adds to it: replica requests and their approval (P4.3) and staged file datasets (P4.5).
@@ -512,6 +513,12 @@ Settled before Step 0: the commit rule, the Tomcat installation, and the Postgre
 ## 14.17 P9: row policy values
 
 Added on 8 December 2026 (D66). A package of its own after the P7 gate: per-user attributes with scoped names, their right and REST routes, `system.today` and `system.now`, and the job that fills an attribute from a Data Manager data set ([§5.6](05-architecture.md#56-security)). Its exit criteria are in [§11](11-phasing.md#11-phasing). Before it starts, the orchestrator writes its work packages in the style of this chapter and settles the points that §5.6 leaves open; the product owner approves them. It has its own gate by [§14.6](#146-the-phase-gate).
+
+## 14.18 P10: definitions as files
+
+Added on 8 December 2026 as a proposal (D67); nothing is built before the product owner decides it. A package of its own after the P7 gate: the definition file of a shared namespace, export, plan and apply, the namespace lock, origin and drift, and the same definitions in the Server's configuration export and import ([§6.4](06-namespaces.md#64-definitions-as-files-d67-proposed)). Its exit criteria are in [§11](11-phasing.md#11-phasing). Before it starts, the orchestrator writes its work packages in the style of this chapter and settles the points that §6.4 leaves open; the product owner approves them. It has its own gate by [§14.6](#146-the-phase-gate).
+
+The order inside the package follows what depends on what: the file format with export first, then plan, then apply, then the lock, then origin and drift with their Console parts, and the configuration export and import last.
 
 ---
 
