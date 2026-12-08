@@ -357,7 +357,7 @@ Phase P8, required since 8 December 2026. Until it is built, every component wor
 | `namespace` | `StoreOperation` | The same editor, choosing a namespace only |
 | `fields` | `StoreReader` | **New, modelled on `dataSetColumns`:** two lists, filled from the dataset |
 | `sort` | `StoreReader` | The Designer's sort editor, filled from the dataset's fields instead of an edge |
-| `filter` | `StoreReader` | **New.** A text editor that offers the dataset's fields and the operators of [§10.3](#103-structured-read), with *Validate*: the Server reports an unknown field, a value of the wrong type or a syntax error with its position. |
+| `filter` | `StoreReader` | **New.** A text editor that offers the dataset's fields and the operators of [§10.3](#103-structured-read), with *Validate*: the Server reports a syntax error with its position, and an unknown field or a value of the wrong type by the field's name. As built in P8.1, the last two carry no position. |
 | `filterParameters`, `queryParameters` | `StoreReader`, `StoreQuery` | A name and value editor that writes plain `name=value` lines. The Designer's shared editor escapes values (`10\:00`); it is not changed for other components. |
 | `sqlQuery` | `StoreQuery` | The SQL text editor it has, with a list of datasets and fields to insert, and *Validate*: the Server compiles the statement, shows errors with their position, sets the output metadata and shows the *not portable* mark (D42). |
 | `maxStaleness`, `waitTimeout`, `retainedFor` | several | The Designer's time interval editor: a text field that checks a value such as `10m` |
@@ -385,8 +385,8 @@ Phase P8, required since 8 December 2026. Until it is built, every component wor
 - **Where.** In the dataset editor for the selected dataset, and as an action on a configured `StoreReader`, `StoreWriter` and `StoreQuery`.
 - **What it shows.** The first 100 rows in the Designer's data viewer. For a `StoreReader` the component's fields, filter and sort apply, and the user can switch them off to see the dataset as it is. For a `StoreQuery` the statement runs with a limit of 100 rows. For a writer it shows the target dataset.
 - **Rights.** It is a read by the Designer user: it needs `READ`, the user's row policy applies and the viewer says so, and it is counted and audited as a REST read is.
-- **Replicas.** The preview reads the current snapshot, shows its time, and never starts a refresh.
-- **Limits.** 100 rows, long values cut, a time limit on the statement. It is not an export.
+- **Replicas.** The preview reads the current snapshot, shows its time, and never starts a refresh. As built in P8.1: a preview of a dormant replica is refused, where a REST read would ask for a refresh; a preview counts as a use of the replica, as a REST read does, so it delays the purge for disuse; and the preview of a `StoreQuery` shows no snapshot time, because a statement may read several replicas.
+- **Limits.** 100 rows, long values cut, a time limit on the statement. It is not an export. As built in P8.1 the time limit is the one of dataset SQL (`datastore.query.timeout`, 5 minutes by default); there is no shorter one for a preview.
 - **Not for `run.*`.** A run dataset has no rows at design time; the data of a run is seen on its edges and in the *Data* tab of the run.
 
 **Server projects only.** In a local project the editors that need the Server, the checks and the preview are disabled with a message saying that the Data Store needs a Server (D22). The attributes stay editable as text.

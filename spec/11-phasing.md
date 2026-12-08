@@ -49,8 +49,9 @@ P2 and P3 can be built in parallel. P6 and P7 need nothing from P4 or P5. The or
 | P2 | Accepted 4 December 2026 | All 12 criteria passed on PostgreSQL and on Oracle, single node and two-node cluster. The *Data* tab was checked by hand, because its Selenium test could not run. |
 | After P2 | Done | The lease executors moved out of the engine (D58); loads batch by size (D59); the Oracle load was made fast enough; the first test of the obfuscated build found and fixed two defects (D60). |
 | P3 | Accepted 7 December 2026 | The gate passed on PostgreSQL, single node and two-node cluster, with the Selenium tests of the Replicas page and of the *Data* tab on Firefox, and the live Xero test. By decision of the product owner this gate ran without Oracle, without the obfuscated build and without the load benchmark. Not verified at the final commit: Oracle, the obfuscated build, live SQL Server, MySQL and MariaDB as sources, and the web app in the release bundle. |
-| P7 | In progress | P7.1a, the REST routes for a root run's namespace, is built. |
-| P4, P5, P6, P8, P9, P10 | Not started | P9 (D66) and P10 (D67) were added on 8 December 2026. P8 was widened and made required the same day (D68). |
+| P7 | Accepted 8 December 2026 | The gate passed on PostgreSQL, single node and two-node cluster: 141 integration tests with none failed and 5 skipped, the four Data Store page tests on Firefox (37 tests, the catalog on a dataset of 10M rows), and the cluster tests with a node failover. Not run at this gate: Oracle, SQL Server, the obfuscated build and the live Xero test. One finding: the query box does not show the row-policy banner, although its rows are filtered. |
+| P8 | In progress | Widened and made required on 8 December 2026 (D68). Built so far: the web service operations for the Designer (P8.1) and the components accepting the text forms of the Designer's editors. |
+| P4, P5, P6, P9, P10 | Not started | P9 (D66) and P10 (D67) were added on 8 December 2026. |
 
 What the build changed in the design is written into the chapters and listed as D50 to D62 in [§12](12-decisions.md#12-decision-register).
 
