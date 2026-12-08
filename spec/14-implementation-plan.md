@@ -16,7 +16,7 @@ flowchart LR
   G1 --> P2["P2"] --> G2{{"Gate P2"}}
   G1 --> P3["P3"] --> G3{{"Gate P3"}}
   G3 --> P7["P7<br/>Console"] --> G7{{"Gate P7"}}
-  G7 --> P8["P8<br/>Designer, optional"] --> G8{{"Gate P8"}}
+  G7 --> P8["P8<br/>Designer"] --> G8{{"Gate P8"}}
   G8 --> P4["P4"] --> G4{{"Gate P4"}}
   G2 --> P4
   G4 --> P5["P5"] --> G5{{"Gate P5"}}
@@ -29,9 +29,9 @@ flowchart LR
 - **Web pages follow one set of rules** in every phase ([§10.9](10-components-and-apis.md#109-rules-for-every-web-page-d63), D63). The orchestrator puts them into the brief of each work package that builds or reviews a page, and the gate checks them.
 - P2 and P3 do not depend on each other ([§11](11-phasing.md#11-phasing)). They are built **one after the other, P2 first**, on the same branch, because both change the catalog and the maintenance task. Running them at the same time would need two branches and a merge of database patches.
 - **The order after P3** (*decided* by the product owner on 6 December 2026): P7, then P8, then P4, then P5. P7 needs nothing from P4 or P5 ([§11](11-phasing.md#11-phasing)), and it gives the product owner a Console to work with and test the store before the Wrangler integration is built.
-  - P8 stays optional and is built only when asked for. When it is built, it follows P7 and comes before P4, because it builds on the services behind the REST of P7.1 ([§14.15](#1415-p8-designer-optional)).
+  - P8 is required since 8 December 2026 (D68); before, it was optional. It follows P7 and comes before P4, because it builds on the services behind the REST of P7.1 ([§14.15](#1415-p8-designer)).
   - P9, the values of row policies (D66, added 8 December 2026), is a package of its own after the P7 gate ([§14.17](#1417-p9-row-policy-values)). Its place relative to P8 and P4 is not decided.
-  - P10, definitions as files (D67, *proposed* 8 December 2026), is a package of its own after the P7 gate ([§14.18](#1418-p10-definitions-as-files)). It is not decided, and neither is its place.
+  - P10, definitions as files (D67, *decided* 8 December 2026), is a package of its own after the P7 gate ([§14.18](#1418-p10-definitions-as-files)). Its place relative to P8, P9 and P4 is not decided.
   - P6 has no fixed place. It needs nothing from P4, P5 or P7 and can be built at any point after Gate P3, when the product owner asks for it.
   - The chapters below keep the order of the phase numbers.
   - After P4 the Console gets a second pass for what Wrangler adds to it: replica requests and their approval (P4.3) and staged file datasets (P4.5).
@@ -71,7 +71,7 @@ Done once, in this order, before any product code changes.
 | `CLO-38000` | Data Store P5: advanced | [§14.12](#1412-p5-advanced) |
 | `CLO-38001` | Data Store P6: MCP tools | [§14.13](#1413-p6-mcp-tools) |
 | `CLO-38002` | Data Store P7: Server Console pages | [§14.14](#1414-p7-server-console) |
-| `CLO-38003` | Data Store P8: Designer dataset picker (optional) | [§14.15](#1415-p8-designer-optional) |
+| `CLO-38003` | Data Store P8: Designer (the ticket's title still says *dataset picker (optional)*) | [§14.15](#1415-p8-designer) |
 
 Below, `<phase key>` stands for the key of the sub-task of the phase being built. A sub-task is moved to *In Progress* when its phase starts and is resolved only after its gate has passed and the product owner has accepted the gate report. Step 0 itself, and anything that belongs to no phase, is committed under the parent key alone. If more tickets are needed, the agent asks the product owner and does not invent a key.
 
@@ -480,23 +480,23 @@ A Selenium test of the store must fail, not be skipped, when the gate's Server h
 
 The orchestrator also opens every page of the app once in a browser and looks at it against the rules of [§10.9](10-components-and-apis.md#109-rules-for-every-web-page-d63): layout at 1280 px, sorting and filters, wording, the four states, and error messages for a user without rights. This is written into the gate report as a manual check.
 
-## 14.15 P8: Designer (optional)
+## 14.15 P8: Designer
 
-Built only when the product owner asks for it after P7. If built, it comes before P4 ([§14.1](#141-how-the-work-is-organised)).
+Required since 8 December 2026 (D68). It follows P7 and comes before P4 ([§14.1](#141-how-the-work-is-organised)).
 
 Before P8 starts, a graph that uses the store components is built and run from a Designer against the Server under test. Until then the Designer was only compiled against the store, and every store call is refused in a local run; the check shows where configuring by hand hurts most, and may reorder the packages.
 
-The packages below were rewritten on 8 December 2026 for D68 (*proposed*). P8.1 is settled by a look at the code: the Designer calls only the Server web service, so the catalog comes through new operations there.
+The packages below were rewritten on 8 December 2026 for D68, *decided* the same day. P8.1 is settled by a look at the code: the Designer calls only the Server web service, so the catalog comes through new operations there.
 
 | Id | Work | Where | Spec | Model |
 |---|---|---|---|---|
-| P8.1 | Web service operations for the Designer: namespaces and datasets with the caller's level, a dataset's fields, validation of a filter and of a statement, and the preview rows. Each calls the service behind the matching REST route | `cloveretl.server.ws`, `ServerFacade`, `cloveretl.gui.server` (`ServiceDelegate`, the runtime delegate) | [§10.7](10-components-and-apis.md#107-designer-optional) | Opus |
-| P8.2 | The dataset editor and the fields editor, modelled on the Data Manager's `dataSet` and `dataSetColumns` editors, and their use on the four components | `cloveretl.gui.commercial`, the components' `plugin.xml` | [§10.7](10-components-and-apis.md#107-designer-optional) | Sonnet |
-| P8.3 | Existing editors on the remaining attributes (sort, intervals, numbers, parameters, retention field), the attribute groups, and the components accepting the forms these editors write | `plugin.xml`, the four components | [§10.7](10-components-and-apis.md#107-designer-optional) | Sonnet |
-| P8.4 | The filter editor with *Validate*, and *Validate* with the dataset list for `StoreQuery` | `cloveretl.gui.commercial` | [§10.7](10-components-and-apis.md#107-designer-optional), [§10.3](10-components-and-apis.md#103-structured-read), D42 | Opus |
-| P8.5 | The preview: the action on the components and in the dataset editor, shown in the Designer's data viewer | `cloveretl.gui.commercial` | [§10.7](10-components-and-apis.md#107-designer-optional) | Sonnet |
-| P8.6 | Design-time checks of `StoreWriter`, metadata offered for its input, a dataset's schema saved as a metadata file | The component's `checkConfig`, `cloveretl.gui.commercial` | [§10.7](10-components-and-apis.md#107-designer-optional) | Sonnet |
-| P8.7 | The index editor and the form for the `definition` of `StoreOperation` | `cloveretl.gui.commercial` | [§10.7](10-components-and-apis.md#107-designer-optional), [§10.8](10-components-and-apis.md#108-dataset-definition-and-its-changes) | Sonnet |
+| P8.1 | Web service operations for the Designer: namespaces and datasets with the caller's level, a dataset's fields, validation of a filter and of a statement, and the preview rows. Each calls the service behind the matching REST route | `cloveretl.server.ws`, `ServerFacade`, `cloveretl.gui.server` (`ServiceDelegate`, the runtime delegate) | [§10.7](10-components-and-apis.md#107-designer) | Opus |
+| P8.2 | The dataset editor and the fields editor, modelled on the Data Manager's `dataSet` and `dataSetColumns` editors, and their use on the four components | `cloveretl.gui.commercial`, the components' `plugin.xml` | [§10.7](10-components-and-apis.md#107-designer) | Sonnet |
+| P8.3 | Existing editors on the remaining attributes (sort, intervals, numbers, parameters, retention field), the attribute groups, and the components accepting the forms these editors write | `plugin.xml`, the four components | [§10.7](10-components-and-apis.md#107-designer) | Sonnet |
+| P8.4 | The filter editor with *Validate*, and *Validate* with the dataset list for `StoreQuery` | `cloveretl.gui.commercial` | [§10.7](10-components-and-apis.md#107-designer), [§10.3](10-components-and-apis.md#103-structured-read), D42 | Opus |
+| P8.5 | The preview: the action on the components and in the dataset editor, shown in the Designer's data viewer | `cloveretl.gui.commercial` | [§10.7](10-components-and-apis.md#107-designer) | Sonnet |
+| P8.6 | Design-time checks of `StoreWriter`, metadata offered for its input, a dataset's schema saved as a metadata file | The component's `checkConfig`, `cloveretl.gui.commercial` | [§10.7](10-components-and-apis.md#107-designer) | Sonnet |
+| P8.7 | The index editor and the form for the `definition` of `StoreOperation` | `cloveretl.gui.commercial` | [§10.7](10-components-and-apis.md#107-designer), [§10.8](10-components-and-apis.md#108-dataset-definition-and-its-changes) | Sonnet |
 
 P8.7 can be left for later without harm to the rest. To settle when the phase starts: the text forms that the sort and time interval editors write, compared with what the components read; and which of the Designer's data viewers the preview can use.
 
@@ -509,7 +509,7 @@ Settled before Step 0: the commit rule, the Tomcat installation, and the Postgre
 | # | Item | Needed for |
 |---|---|---|
 | 1 | A Xero developer app, a demo company and its OAuth2 credentials | P3.10, gates P3 and P4 |
-| 2 | Settled on 6 December 2026: after P3 come P7, P8 if asked for, P4 and P5; P6 when asked for ([§14.1](#141-how-the-work-is-organised)) | — |
+| 2 | Settled on 6 December 2026: after P3 come P7, P8 (required since 8 December 2026), P4 and P5; P6 when asked for ([§14.1](#141-how-the-work-is-organised)) | — |
 | 3 | The lowest Oracle version the store supports, and a database of that version to test on | Before Oracle is declared supported |
 | 4 | A browser on the test setup for the Selenium tests. Since 6 December 2026 the test setup has Firefox with a matching geckodriver, and the *Data* tab test of P2 ran on it and passed. Still open: Chrome, which the module uses by default, and the other Selenium tests of the module. | The *Data* tab test of P2, and gates P3 and P7 |
 | 5 | A SQL Server database, or the decision to ship SQL Server as not verified | Before SQL Server is declared supported |
@@ -524,7 +524,7 @@ Added on 8 December 2026 (D66). A package of its own after the P7 gate: per-user
 
 ## 14.18 P10: definitions as files
 
-Added on 8 December 2026 as a proposal (D67); nothing is built before the product owner decides it. A package of its own after the P7 gate: the definition file of a shared namespace, export, plan and apply, the namespace lock, origin and drift, and the same definitions in the Server's configuration export and import ([§6.4](06-namespaces.md#64-definitions-as-files-d67-proposed)). Its exit criteria are in [§11](11-phasing.md#11-phasing). Before it starts, the orchestrator writes its work packages in the style of this chapter and settles the points that §6.4 leaves open; the product owner approves them. It has its own gate by [§14.6](#146-the-phase-gate).
+Added on 8 December 2026 (D67, *decided* the same day). A package of its own after the P7 gate: the definition file of a shared namespace, export, plan and apply, the namespace lock, origin and drift, and the same definitions in the Server's configuration export and import ([§6.4](06-namespaces.md#64-definitions-as-files-d67)). Its exit criteria are in [§11](11-phasing.md#11-phasing). Before it starts, the orchestrator writes its work packages in the style of this chapter and settles the points that §6.4 leaves open; the product owner approves them. It has its own gate by [§14.6](#146-the-phase-gate).
 
 The order inside the package follows what depends on what: the file format with export first, then plan, then apply, then the lock, then origin and drift with their Console parts, and the configuration export and import last.
 

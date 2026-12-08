@@ -12,7 +12,7 @@
 | REST | `/api/rest/data-store/v1/namespaces`, `/datasets/{ns}.{name}/schema`, `/records`, `/query`, `/replicas`, `/replicas/{id}`, `/replicas/{id}/refresh`, `/purge`, `/pause`, `/resume` (D41), `/replicas/{id}/snapshots`, `/replicas/{id}/changes?since=N` (P5, D29) | Public, OpenAPI-first like the DM public API |
 | MCP | `store_list`, `store_schema`, `store_read`, `store_query`, `store_insert`, `store_replica_status`, `store_replica_refresh` | [§10.5](#105-mcp-tools). Write tools gated in the Designer like `ToolConfirmation.GATED`. |
 | Server Console | *Data Store* pages: catalog browser, access, API tokens, and the Replicas page | [§10.6](#106-server-console-data-store-pages), [§8.10](08-replicas.md#810-management-in-the-server-console-d41) |
-| Designer | Metadata of `StoreReader` and `StoreQuery` at design time (built, D50). Dataset picker and `StoreQuery` validation (optional) | [§7.14](07-run-namespaces.md#714-designer-and-local-runs), [§10.7](#107-designer-optional) |
+| Designer | Metadata of `StoreReader` and `StoreQuery` at design time (built, D50). An editor for every attribute, design-time checks and a preview (D68, planned) | [§7.14](07-run-namespaces.md#714-designer-and-local-runs), [§10.7](#107-designer) |
 
 **State after P2.** Built: `StoreReader`, `StoreWriter`, `StoreQuery`, `StoreOperation` without the two replica operations, the four CTL functions, and the REST routes for namespaces, schema, records, query, tokens and upload sessions. Not built yet: `storeLookup`, the replica routes, MCP, the Server Console pages.
 
@@ -341,11 +341,11 @@ The tabs of one dataset:
 
 Left for later: an overview page with storage by kind and items needing attention, a query console of its own beyond the query box of the *Data* tab, and the per-dataset *Activity* and *Used by* lists.
 
-## 10.7 Designer (optional)
+## 10.7 Designer
 
-Phase P8. Every component works without it, with each attribute typed as text and metadata propagated from the Server. The metadata part is already built (D50, [§7.14](07-run-namespaces.md#714-designer-and-local-runs)): the Designer gets the output metadata of `StoreReader` and `StoreQuery` through two operations of the Server web service.
+Phase P8, required since 8 December 2026. Until it is built, every component works with each attribute typed as text and metadata propagated from the Server. The metadata part is already built (D50, [§7.14](07-run-namespaces.md#714-designer-and-local-runs)): the Designer gets the output metadata of `StoreReader` and `StoreQuery` through two operations of the Server web service.
 
-**D68 (*proposed* 8 December 2026, not built). A Designer user configures every store component inside the Designer.** The aim was set by the product owner on 8 December 2026: an attribute is stored as text, as for every component, but the Designer offers an editor for it, so that nobody has to open the Server Console to find a name, a field or a value. An existing editor of the Designer is used where one fits, adapted where it nearly fits, and a new one is written only for the rest. The phase also adds a preview of a dataset's rows. Whether P8 stays optional is to decide with D68; with this aim it is no longer a small addition.
+**D68 (*decided* 8 December 2026, *planned*). A Designer user configures every store component inside the Designer.** The aim was set by the product owner on 8 December 2026: an attribute is stored as text, as for every component, but the Designer offers an editor for it, so that nobody has to open the Server Console to find a name, a field or a value. An existing editor of the Designer is used where one fits, adapted where it nearly fits, and a new one is written only for the rest. The phase also adds a preview of a dataset's rows. With this decision P8 is no longer optional.
 
 **How the Designer reaches the catalog** (checked in the code on 8 December 2026). Every call of the Designer to the Server goes through the Server web service with the session of the Server connection; the Data Manager's data set picker and the metadata calls of D50 do so, and the Designer calls no REST API of the Server. P8 therefore adds operations to the web service. They call the services behind the REST routes of [§10.1](#101-rest-for-applications-d34), with the Designer user's grants and row policies, and add no logic of their own.
 

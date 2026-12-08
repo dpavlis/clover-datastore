@@ -12,9 +12,9 @@ flowchart LR
   P3 --> P6["P6 · MCP tools<br/>store_list, store_schema,<br/>store_read, store_query, store_insert,<br/>replica status + refresh"]
   P2 --> P7["P7 · Server Console<br/>catalog browser, data view with query box,<br/>access, API tokens"]
   P3 --> P7
-  P7 --> P8["P8 · Designer (optional)<br/>an editor for every attribute,<br/>dataset preview, design-time checks"]
+  P7 --> P8["P8 · Designer<br/>an editor for every attribute,<br/>dataset preview, design-time checks"]
   P7 --> P9["P9 · Row policy values<br/>per-user attributes with REST,<br/>system date and time"]
-  P7 --> P10["P10 · Definitions as files (proposed)<br/>definition file per namespace, plan + apply,<br/>namespace lock, origin and drift"]
+  P7 --> P10["P10 · Definitions as files<br/>definition file per namespace, plan + apply,<br/>namespace lock, origin and drift"]
 ```
 
 **What each phase needs from the others** (re-checked 1 December 2026):
@@ -27,18 +27,18 @@ flowchart LR
 | P5 | P4 | Extensions. None is needed by an earlier phase. |
 | P6 | P1, and P3 for the two replica tools | The MCP tools call the services behind the REST API ([§10.5](10-components-and-apis.md#105-mcp-tools)) |
 | P7 | P1, P2 and P3 | The catalog browser shows shared, scratch, kept run and replica namespaces, and lives in the web app that P3 creates for the Replicas page ([§10.6](10-components-and-apis.md#106-server-console-data-store-pages)) |
-| P8 | P1 | Optional. Nothing depends on it ([§10.7](10-components-and-apis.md#107-designer-optional)). |
+| P8 | P1; placed after P7 | Required since 8 December 2026 (D68); before, it was optional. No other phase depends on it ([§10.7](10-components-and-apis.md#107-designer)). |
 | P9 | P1; placed after P7 by decision | Per-user attributes and system values for row policies (D66, [§5.6](05-architecture.md#56-security)). It changes the policy parser and adds a catalog table and REST routes of P1. A Console page for the mapping, if one is wanted, belongs with the P7 pages. |
-| P10 | P1 and P3; placed after P7 | Definitions as files (D67, *proposed*, [§6.4](06-namespaces.md#64-definitions-as-files-d67-proposed)). It reads and changes the catalog of P1 and the replica definitions of P3, extends the configuration export, and shows origin and drift on the Console pages of P7. If P9 is built first, the names of per-user attributes are part of the file. |
+| P10 | P1 and P3; placed after P7 | Definitions as files (D67, [§6.4](06-namespaces.md#64-definitions-as-files-d67)). It reads and changes the catalog of P1 and the replica definitions of P3, extends the configuration export, and shows origin and drift on the Console pages of P7. If P9 is built first, the names of per-user attributes are part of the file. |
 
-P2 and P3 can be built in parallel. P6 and P7 need nothing from P4 or P5. The order of building after P3 was *decided* on 6 December 2026: P7, then P8 if it is asked for, then P4 and P5, with P6 at any point after P3 when it is asked for ([§14.1](14-implementation-plan.md#141-how-the-work-is-organised)). The Console comes first so that the store can be worked with and tested by hand before the Wrangler integration is built. Four changes came out of the re-check:
+P2 and P3 can be built in parallel. P6 and P7 need nothing from P4 or P5. The order of building after P3 was *decided* on 6 December 2026: P7, then P8, then P4 and P5, with P6 at any point after P3 when it is asked for ([§14.1](14-implementation-plan.md#141-how-the-work-is-organised)). The Console comes first so that the store can be worked with and tested by hand before the Wrangler integration is built. Four changes came out of the re-check:
 
 - **Tree pins and the pointer swap moved from P2 to P1.** P3 did not depend on P2 on paper, but did in fact.
 - **Everything that needs a Wrangler source moved from P3 to P4:** replica requests and approvals (D16), identity matching with projection containment (D38), substitution (D37). In P3 a replica is created by an admin and read by name.
 - **Replica groups (D45) are in P3, not later.** The group is part of the catalog model and of the wrapper graph, and adding it after replicas exist would mean migrating every replica.
 - **P3 delivers a reference library, for Xero.** Several P3 criteria need a real source with deltas. No Salesforce organisation is available for testing, so the reference library is built for the Xero Accounting API ([§8.12](08-replicas.md#812-check-against-a-second-source-xero)), with connectors and replica subgraphs. It is also the worked example for connector authors. What Xero cannot show (a deletes port, `maxGap`) is tested with a test connector whose behaviour the tests control.
 
-**Phases added on 1 December 2026.** The MCP tools, the Server Console pages for browsing the catalog, and the Designer dataset picker were named in the spec but placed in no phase. They are now specified ([§10.5](10-components-and-apis.md#105-mcp-tools) to [§10.7](10-components-and-apis.md#107-designer-optional)) and are phases P6, P7 and P8. Until P7, the user interfaces of the store are the *Data* tab of the execution history (P2) and the Replicas page (P3); everything else goes through components and REST.
+**Phases added on 1 December 2026.** The MCP tools, the Server Console pages for browsing the catalog, and the Designer dataset picker were named in the spec but placed in no phase. They are now specified ([§10.5](10-components-and-apis.md#105-mcp-tools) to [§10.7](10-components-and-apis.md#107-designer)) and are phases P6, P7 and P8. Until P7, the user interfaces of the store are the *Data* tab of the execution history (P2) and the Replicas page (P3); everything else goes through components and REST.
 
 **Where the build stands (7 December 2026).**
 
@@ -50,8 +50,7 @@ P2 and P3 can be built in parallel. P6 and P7 need nothing from P4 or P5. The or
 | After P2 | Done | The lease executors moved out of the engine (D58); loads batch by size (D59); the Oracle load was made fast enough; the first test of the obfuscated build found and fixed two defects (D60). |
 | P3 | Accepted 7 December 2026 | The gate passed on PostgreSQL, single node and two-node cluster, with the Selenium tests of the Replicas page and of the *Data* tab on Firefox, and the live Xero test. By decision of the product owner this gate ran without Oracle, without the obfuscated build and without the load benchmark. Not verified at the final commit: Oracle, the obfuscated build, live SQL Server, MySQL and MariaDB as sources, and the web app in the release bundle. |
 | P7 | In progress | P7.1a, the REST routes for a root run's namespace, is built. |
-| P4, P5, P6, P8, P9 | Not started | P9 was added on 8 December 2026 (D66). |
-| P10 | Proposed, not started | Added on 8 December 2026 as a proposal (D67); not yet decided. |
+| P4, P5, P6, P8, P9, P10 | Not started | P9 (D66) and P10 (D67) were added on 8 December 2026. P8 was widened and made required the same day (D68). |
 
 What the build changed in the design is written into the chapters and listed as D50 to D62 in [§12](12-decisions.md#12-decision-register).
 
@@ -145,7 +144,7 @@ Exit criteria per phase:
   - A policy with `system.today` moves its window with the Server's date, and gives the same rows on all three databases.
   - A policy that names a graph parameter or a request value is refused when it is saved.
   - A job that reads a Data Manager data set and replaces the mapping changes what the users see, and rows that name an unknown user are reported.
-- **P10** (*proposed*, D67):
+- **P10** (D67):
   - Export on a development Server writes the definition file of a namespace with datasets, a row policy and a database replica. Applied on a second, empty Server, it gives the same catalog there, and a second apply changes nothing.
   - The same file works on both Servers with a different schedule and refresh user, taken from each sandbox's parameters. A reference without a value refuses the file and names the parameter.
   - Plan lists an added field, a changed retention and a new index, and changes nothing. Apply makes them, and the rows of the dataset are as before.
@@ -154,11 +153,11 @@ Exit criteria per phase:
   - A removed row policy is shown apart in the plan, and a new dataset with a policy is never readable without it.
   - The namespace shows the file, its version, the user and the time of the last apply, and the audit holds the apply with its changes. After a change in the catalog of an unlocked namespace, and after a change of the file, the Server shows the drift with the differences.
   - The Server's configuration export carries the same definitions, and its import follows the same rules as apply.
-- **P8** (optional; criteria *proposed* with D68):
+- **P8** (D68):
   - The dataset editor lists the namespaces and datasets the Designer user can read, with descriptions, and for a writer only those the user can write. Choosing one fills the attribute, and the component's metadata follows from the catalog.
   - `fields`, `sort` and `filter` of a `StoreReader` are set without typing a field name. *Validate* on a filter reports an unknown field and a value of the wrong type.
   - *Validate* on a `StoreQuery` reports an error with its position, sets the output metadata of a valid statement, and shows the *not portable* mark.
-  - Every attribute of the four components has an editor other than plain text where [§10.7](10-components-and-apis.md#107-designer-optional) names one. A graph configured only through the editors runs on the Server, and a graph written by hand before P8 opens in the editors unchanged.
+  - Every attribute of the four components has an editor other than plain text where [§10.7](10-components-and-apis.md#107-designer) names one. A graph configured only through the editors runs on the Server, and a graph written by hand before P8 opens in the editors unchanged.
   - A `StoreWriter` whose input lacks a required field of the dataset shows the error in the Designer, before a run.
   - The preview shows 100 rows of a dataset, with the reader's filter and without it. A user with a row policy sees only their rows, and a user without `READ` gets the refusal as a message.
   - A value given as a graph parameter is kept by every editor.

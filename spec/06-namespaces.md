@@ -37,7 +37,7 @@ Rules for links:
 - The effective permission is the union of explicit and derived grants. Row policy applies on top of either, as always.
 - **Names stay global.** A link does not make `ns.dataset` resolve differently per sandbox. For portability between dev, test and prod, jobs use parameters (`${CRM_NS}.customers`).
 - **Deleting the sandbox drops the link, never the namespace.** Store data is not deleted as a side effect. The namespace is reported as unlinked.
-- **Configuration export and import** (the server config JAXB model, as for DM data sets) carries namespace definitions, explicit grants and the link by sandbox code. Data is never exported. As built, this covers shared namespaces only, and only with "export all" and "import all": there is no checkbox in the Server Console and no include value in REST for the store yet (left to P7). The store part of an import is applied last and is not rolled back if the Server's own transaction fails afterwards. Dataset schemas, row policies and replicas are not carried; [§6.4](#64-definitions-as-files-d67-proposed) proposes to add them (D67).
+- **Configuration export and import** (the server config JAXB model, as for DM data sets) carries namespace definitions, explicit grants and the link by sandbox code. Data is never exported. As built, this covers shared namespaces only, and only with "export all" and "import all": there is no checkbox in the Server Console and no include value in REST for the store yet (left to P7). The store part of an import is applied last and is not rolled back if the Server's own transaction fails afterwards. Dataset schemas, row policies and replicas are not carried; [§6.4](#64-definitions-as-files-d67) adds them (D67, *planned*).
 - **Wrangler convenience.** A workspace's linked namespace is offered as the default target namespace in Wrangler. This only suggests a target; it does not change name resolution.
 
 ## 6.2 Catalog model
@@ -199,9 +199,9 @@ Dropping a dataset deletes its tree pins and drops its tables at once: a pin can
 
 Publishing into an existing dataset never changes its description.
 
-## 6.4 Definitions as files (D67, proposed)
+## 6.4 Definitions as files (D67)
 
-**D67 (*proposed* 8 December 2026, not built). Everything a person decides about a shared namespace can be held as a text file in a sandbox, and a Server can take on the state that the file describes without touching the data.** It is planned as phase P10 ([§11](11-phasing.md#11-phasing), [§14.18](14-implementation-plan.md#1418-p10-definitions-as-files)).
+**D67 (*decided* 8 December 2026, *planned*). Everything a person decides about a shared namespace can be held as a text file in a sandbox, and a Server can take on the state that the file describes without touching the data.** It is planned as phase P10 ([§11](11-phasing.md#11-phasing), [§14.18](14-implementation-plan.md#1418-p10-definitions-as-files)).
 
 **Why.** On a frozen production Server, whatever defines how the Server behaves arrives by a deployment from files under version control, and nobody changes it in place. A job meets this because it is a file in a sandbox. The store does not: datasets, row policies and replicas are created and edited live, and the catalog is their only copy. The configuration export ([§6.1](#61-linking-a-namespace-to-a-sandbox-d24)) carries only shared namespaces, explicit grants and the sandbox link.
 
