@@ -34,6 +34,7 @@ The table above lists routes. An application outside CloverDX needs more than ro
 
 - A token belongs to a Server user, typically a service account, and acts with that user's grants and row policy attributes. It can be narrowed further to named namespaces and to `READ` or `WRITE`.
 - Tokens are created and revoked by the user or by a `data_store_admin`, have an expiry, and are shown once. The store keeps a hash.
+- A `data_store_admin` can create a token for another user (*decided* 8 December 2026, being built in P7.5): the request names the user. The token belongs to that user and acts with their grants and row policies, and the audit records both the admin who created it and the owner. This is how a service account of an application gets its token without anyone signing in as it. Nobody else can name another user.
 - The token is an object of the store, kept in its catalog (Q24, decided 1 December 2026). It is separate from the session tokens and the MCP OAuth2 access tokens that `S/security/HttpAuthenticator` already handles: those identify a signed-in person or an MCP client, and cannot be narrowed to namespaces.
 - Every call is recorded in the store audit with the token's id.
 
@@ -334,7 +335,7 @@ The tabs of one dataset:
 - **Nothing to show.** A replica that is only configured, or whose snapshot may not be served ([§8.3](08-replicas.md#83-identity-and-parameters)), shows the reason and no rows. So does a run namespace whose data was dropped, or whose tree is still running; the reason comes from the description of the run namespace, not from the refused read.
 - **Read-only.** No filtering or editing. To filter or query, the user opens the dataset in the catalog browser. The columns can be sorted, and the preview says that this orders only the 100 rows shown ([§10.9](#109-rules-for-every-web-page-d63)).
 
-**API tokens.** A page listing the caller's tokens, and for a `data_store_admin` everyone's: create with expiry and limits, show the secret once, revoke (D34).
+**API tokens.** A page listing the caller's tokens, and for a `data_store_admin` everyone's: create with expiry and limits, show the secret once, revoke (D34). For a `data_store_admin` the create dialog has an *Owner* choice, to create the token for another user ([§10.1](#101-rest-for-applications-d34)).
 
 **API.** The pages use the public REST API. What it lacks (grants, policies, tokens, storage detail) is added to the same OpenAPI document under routes that need `ADMIN` or `data_store_admin`.
 
