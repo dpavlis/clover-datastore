@@ -29,7 +29,7 @@ flowchart LR
 - **Web pages follow one set of rules** in every phase ([§10.9](10-components-and-apis.md#109-rules-for-every-web-page-d63), D63). The orchestrator puts them into the brief of each work package that builds or reviews a page, and the gate checks them.
 - P2 and P3 do not depend on each other ([§11](11-phasing.md#11-phasing)). They are built **one after the other, P2 first**, on the same branch, because both change the catalog and the maintenance task. Running them at the same time would need two branches and a merge of database patches.
 - **The order after P3** (*decided* by the product owner on 6 December 2026): P7, then P8, then P4, then P5. P7 needs nothing from P4 or P5 ([§11](11-phasing.md#11-phasing)), and it gives the product owner a Console to work with and test the store before the Wrangler integration is built.
-  - P8 stays optional and is built only when asked for. When it is built, it follows P7 and comes before P4, because the API it needs for the catalog is the REST of P7.1 ([§14.15](#1415-p8-designer-optional)).
+  - P8 stays optional and is built only when asked for. When it is built, it follows P7 and comes before P4, because it builds on the services behind the REST of P7.1 ([§14.15](#1415-p8-designer-optional)).
   - P9, the values of row policies (D66, added 8 December 2026), is a package of its own after the P7 gate ([§14.17](#1417-p9-row-policy-values)). Its place relative to P8 and P4 is not decided.
   - P10, definitions as files (D67, *proposed* 8 December 2026), is a package of its own after the P7 gate ([§14.18](#1418-p10-definitions-as-files)). It is not decided, and neither is its place.
   - P6 has no fixed place. It needs nothing from P4, P5 or P7 and can be built at any point after Gate P3, when the product owner asks for it.
@@ -484,15 +484,23 @@ The orchestrator also opens every page of the app once in a browser and looks at
 
 Built only when the product owner asks for it after P7. If built, it comes before P4 ([§14.1](#141-how-the-work-is-organised)).
 
-Before P8 starts, a graph that uses the store components is built and run from a Designer against the Server under test. Until then the Designer was only compiled against the store, and every store call is refused in a local run; the check shows whether the picker is the real gap. P8.1 starts from the REST of P7.1 and adds only what the Designer still lacks.
+Before P8 starts, a graph that uses the store components is built and run from a Designer against the Server under test. Until then the Designer was only compiled against the store, and every store call is refused in a local run; the check shows where configuring by hand hurts most, and may reorder the packages.
+
+The packages below were rewritten on 8 December 2026 for D68 (*proposed*). P8.1 is settled by a look at the code: the Designer calls only the Server web service, so the catalog comes through new operations there.
 
 | Id | Work | Where | Spec | Model |
 |---|---|---|---|---|
-| P8.1 | Choose the Server API the Designer uses for the catalog, and add what it lacks | `cloveretl.gui.server`, the Server side accordingly | [§10.7](10-components-and-apis.md#107-designer-optional) | Opus |
-| P8.2 | Dataset picker on the dataset attribute of the store components and `storeLookup` | `cloveretl.gui.commercial` or where the Data Manager's `DataSetSelectionDialog` lives | [§10.7](10-components-and-apis.md#107-designer-optional) | Sonnet |
-| P8.3 | *Validate* for `StoreQuery`, with the output metadata and the *not portable* mark | The component's property editor | [§10.7](10-components-and-apis.md#107-designer-optional), D42 | Sonnet |
+| P8.1 | Web service operations for the Designer: namespaces and datasets with the caller's level, a dataset's fields, validation of a filter and of a statement, and the preview rows. Each calls the service behind the matching REST route | `cloveretl.server.ws`, `ServerFacade`, `cloveretl.gui.server` (`ServiceDelegate`, the runtime delegate) | [§10.7](10-components-and-apis.md#107-designer-optional) | Opus |
+| P8.2 | The dataset editor and the fields editor, modelled on the Data Manager's `dataSet` and `dataSetColumns` editors, and their use on the four components | `cloveretl.gui.commercial`, the components' `plugin.xml` | [§10.7](10-components-and-apis.md#107-designer-optional) | Sonnet |
+| P8.3 | Existing editors on the remaining attributes (sort, intervals, numbers, parameters, retention field), the attribute groups, and the components accepting the forms these editors write | `plugin.xml`, the four components | [§10.7](10-components-and-apis.md#107-designer-optional) | Sonnet |
+| P8.4 | The filter editor with *Validate*, and *Validate* with the dataset list for `StoreQuery` | `cloveretl.gui.commercial` | [§10.7](10-components-and-apis.md#107-designer-optional), [§10.3](10-components-and-apis.md#103-structured-read), D42 | Opus |
+| P8.5 | The preview: the action on the components and in the dataset editor, shown in the Designer's data viewer | `cloveretl.gui.commercial` | [§10.7](10-components-and-apis.md#107-designer-optional) | Sonnet |
+| P8.6 | Design-time checks of `StoreWriter`, metadata offered for its input, a dataset's schema saved as a metadata file | The component's `checkConfig`, `cloveretl.gui.commercial` | [§10.7](10-components-and-apis.md#107-designer-optional) | Sonnet |
+| P8.7 | The index editor and the form for the `definition` of `StoreOperation` | `cloveretl.gui.commercial` | [§10.7](10-components-and-apis.md#107-designer-optional), [§10.8](10-components-and-apis.md#108-dataset-definition-and-its-changes) | Sonnet |
 
-**Gate P8.** Designer code is Eclipse PDE code and has weak automated coverage for dialogs. The logic behind the dialog (loading the tree, filling the attribute, mapping validation errors) is unit-tested in `cloveretl.gui/test`. The three criteria of [§11](11-phasing.md#11-phasing) P8 are then checked by hand in a Designer started from the branch against the Server under test, and the steps and results are written into the gate report. If the agent cannot start a Designer, it says so, and the product owner runs this check.
+P8.7 can be left for later without harm to the rest. To settle when the phase starts: the text forms that the sort and time interval editors write, compared with what the components read; and which of the Designer's data viewers the preview can use.
+
+**Gate P8.** Designer code is Eclipse PDE code and has weak automated coverage for dialogs. The logic behind the dialog (loading the tree, filling the attribute, mapping validation errors) is unit-tested in `cloveretl.gui/test`. The criteria of [§11](11-phasing.md#11-phasing) P8 are then checked by hand in a Designer started from the branch against the Server under test, and the steps and results are written into the gate report. If the agent cannot start a Designer, it says so, and the product owner runs this check.
 
 ## 14.16 To settle
 

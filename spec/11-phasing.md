@@ -12,7 +12,7 @@ flowchart LR
   P3 --> P6["P6 · MCP tools<br/>store_list, store_schema,<br/>store_read, store_query, store_insert,<br/>replica status + refresh"]
   P2 --> P7["P7 · Server Console<br/>catalog browser, data view with query box,<br/>access, API tokens"]
   P3 --> P7
-  P7 --> P8["P8 · Designer (optional)<br/>dataset picker,<br/>StoreQuery validation"]
+  P7 --> P8["P8 · Designer (optional)<br/>an editor for every attribute,<br/>dataset preview, design-time checks"]
   P7 --> P9["P9 · Row policy values<br/>per-user attributes with REST,<br/>system date and time"]
   P7 --> P10["P10 · Definitions as files (proposed)<br/>definition file per namespace, plan + apply,<br/>namespace lock, origin and drift"]
 ```
@@ -154,10 +154,15 @@ Exit criteria per phase:
   - A removed row policy is shown apart in the plan, and a new dataset with a policy is never readable without it.
   - The namespace shows the file, its version, the user and the time of the last apply, and the audit holds the apply with its changes. After a change in the catalog of an unlocked namespace, and after a change of the file, the Server shows the drift with the differences.
   - The Server's configuration export carries the same definitions, and its import follows the same rules as apply.
-- **P8** (optional):
-  - The picker lists the namespaces and datasets the Designer user can read, with descriptions. Choosing one fills the attribute, and the component's metadata follows from the catalog.
+- **P8** (optional; criteria *proposed* with D68):
+  - The dataset editor lists the namespaces and datasets the Designer user can read, with descriptions, and for a writer only those the user can write. Choosing one fills the attribute, and the component's metadata follows from the catalog.
+  - `fields`, `sort` and `filter` of a `StoreReader` are set without typing a field name. *Validate* on a filter reports an unknown field and a value of the wrong type.
   - *Validate* on a `StoreQuery` reports an error with its position, sets the output metadata of a valid statement, and shows the *not portable* mark.
-  - In a local project both are disabled with the message naming the Server.
+  - Every attribute of the four components has an editor other than plain text where [§10.7](10-components-and-apis.md#107-designer-optional) names one. A graph configured only through the editors runs on the Server, and a graph written by hand before P8 opens in the editors unchanged.
+  - A `StoreWriter` whose input lacks a required field of the dataset shows the error in the Designer, before a run.
+  - The preview shows 100 rows of a dataset, with the reader's filter and without it. A user with a row policy sees only their rows, and a user without `READ` gets the refusal as a message.
+  - A value given as a graph parameter is kept by every editor.
+  - In a local project the editors that need the Server, the checks and the preview are disabled with the message naming the Server.
 
 ## 11.1 Acceptance statements
 

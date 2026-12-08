@@ -343,13 +343,54 @@ Left for later: an overview page with storage by kind and items needing attentio
 
 ## 10.7 Designer (optional)
 
-Phase P8, the last one, and optional: every component works without it, with the dataset name typed by hand and metadata propagated from the Server. The metadata part is already built (D50, [§7.14](07-run-namespaces.md#714-designer-and-local-runs)): the Designer gets the output metadata of `StoreReader` and `StoreQuery` through two new operations of the Server web service. What remains for P8 is the picker and the *Validate* action.
+Phase P8. Every component works without it, with each attribute typed as text and metadata propagated from the Server. The metadata part is already built (D50, [§7.14](07-run-namespaces.md#714-designer-and-local-runs)): the Designer gets the output metadata of `StoreReader` and `StoreQuery` through two operations of the Server web service.
 
-- **Dataset picker** for the dataset attribute of `StoreReader`, `StoreWriter`, `StoreOperation` and `storeLookup`, modelled on the Data Manager's `DataSetSelectionDialog`: the namespaces and datasets the Designer user can read, each with its description, and the fields of the selected one. `run.*` names exist only while a job runs and are typed by hand.
-- **`StoreQuery`**: a *Validate* action that compiles the statement on the Server, shows errors with their position, sets the output metadata and shows the *not portable* mark (D42).
-- **Server projects only.** In a local project the picker and the validation are disabled with a message saying that the Data Store needs a Server (D22).
+**D68 (*proposed* 8 December 2026, not built). A Designer user configures every store component inside the Designer.** The aim was set by the product owner on 8 December 2026: an attribute is stored as text, as for every component, but the Designer offers an editor for it, so that nobody has to open the Server Console to find a name, a field or a value. An existing editor of the Designer is used where one fits, adapted where it nearly fits, and a new one is written only for the rest. The phase also adds a preview of a dataset's rows. Whether P8 stays optional is to decide with D68; with this aim it is no longer a small addition.
 
-The Designer reaches the catalog through its existing Server connection. Whether that is the public REST API or new operations of the Server web service is chosen when the phase starts.
+**How the Designer reaches the catalog** (checked in the code on 8 December 2026). Every call of the Designer to the Server goes through the Server web service with the session of the Server connection; the Data Manager's data set picker and the metadata calls of D50 do so, and the Designer calls no REST API of the Server. P8 therefore adds operations to the web service. They call the services behind the REST routes of [§10.1](#101-rest-for-applications-d34), with the Designer user's grants and row policies, and add no logic of their own.
+
+**Editors.** The Data Manager components are the model: their data set attribute has an editor (`dataSet`) that lists the data sets from the Server and offers only those fit for reading or writing, and their column attribute has one (`dataSetColumns`) that is filled from the chosen data set.
+
+| Attribute | Components | Editor |
+|---|---|---|
+| `dataset`, `publishTo` | all | **New, modelled on `dataSet`.** Namespaces with their datasets, a filter box, the description, kind (shared, replica, scratch) and fields of the selected one, and for a replica the time of its snapshot. It lists what the user can read, or write for a writer. A writer with `createIfMissing` may type a new name in a chosen namespace. |
+| `namespace` | `StoreOperation` | The same editor, choosing a namespace only |
+| `fields` | `StoreReader` | **New, modelled on `dataSetColumns`:** two lists, filled from the dataset |
+| `sort` | `StoreReader` | The Designer's sort editor, filled from the dataset's fields instead of an edge |
+| `filter` | `StoreReader` | **New.** A text editor that offers the dataset's fields and the operators of [§10.3](#103-structured-read), with *Validate*: the Server reports an unknown field, a value of the wrong type or a syntax error with its position. |
+| `filterParameters`, `queryParameters` | `StoreReader`, `StoreQuery` | The Designer's name and value editor |
+| `sqlQuery` | `StoreQuery` | The SQL text editor it has, with a list of datasets and fields to insert, and *Validate*: the Server compiles the statement, shows errors with their position, sets the output metadata and shows the *not portable* mark (D42). |
+| `maxStaleness`, `waitTimeout`, `retainedFor`, `retentionDeleteAfter` | several | The Designer's time interval editor: a number with a unit |
+| `limit`, `offset`, `commitSize`, `batchSize`, `expectedSchemaVersion` | several | The number editor |
+| `keyFields` | `StoreWriter` | The key editor, as built |
+| `retentionField` | `StoreWriter` | The field editor, limited to date fields of the input |
+| `indexes` | `StoreWriter` | **New.** A list of indexes, each with its fields chosen from the input and a unique mark |
+| `definition` | `StoreOperation` | **New.** A form for the chosen operation (create a dataset, create a namespace, alter) that writes the JSON. The JSON stays editable as text. |
+
+- **The text is the truth.** An editor reads and writes the attribute's text and keeps what it does not understand. Where an existing editor writes another form than the component reads today (the time interval, the sort), the component accepts both.
+- **Graph parameters.** Every editor accepts a `${…}` reference in place of a value. The dataset editor resolves a parameter to show the dataset, and offers to write a graph parameter that holds the chosen namespace, since jobs name a namespace by parameter to stay portable ([§6.1](06-namespaces.md#61-linking-a-namespace-to-a-sandbox-d24)).
+- **Groups.** The writer's attributes that count only with `createIfMissing`, and those that count only in a run namespace, are shown as groups of their own.
+- **`run.*` names** exist only while a job runs. They are typed by hand, and the editors that need the dataset's fields take them from the edge metadata.
+- **`storeLookup`** (P4) gets the dataset editor when it is built.
+
+**Checks at design time.**
+
+- `StoreWriter` compares its input metadata with the dataset: a field missing from the dataset, a required field missing from the input, a type that does not fit. Today these fail when the graph runs ([§10.4](#104-writing)).
+- When the dataset exists, a writer offers its metadata for the input edge.
+- A dataset's schema can be saved as a metadata file, for the shared `.fmt` of the `run.x` pattern ([§7.14](07-run-namespaces.md#714-designer-and-local-runs)).
+
+**Preview.** A user can look at a few rows of a dataset without running a graph and without the Console.
+
+- **Where.** In the dataset editor for the selected dataset, and as an action on a configured `StoreReader`, `StoreWriter` and `StoreQuery`.
+- **What it shows.** The first 100 rows in the Designer's data viewer. For a `StoreReader` the component's fields, filter and sort apply, and the user can switch them off to see the dataset as it is. For a `StoreQuery` the statement runs with a limit of 100 rows. For a writer it shows the target dataset.
+- **Rights.** It is a read by the Designer user: it needs `READ`, the user's row policy applies and the viewer says so, and it is counted and audited as a REST read is.
+- **Replicas.** The preview reads the current snapshot, shows its time, and never starts a refresh.
+- **Limits.** 100 rows, long values cut, a time limit on the statement. It is not an export.
+- **Not for `run.*`.** A run dataset has no rows at design time; the data of a run is seen on its edges and in the *Data* tab of the run.
+
+**Server projects only.** In a local project the editors that need the Server, the checks and the preview are disabled with a message saying that the Data Store needs a Server (D22). The attributes stay editable as text.
+
+**Not in P8:** a view of the whole catalog in the Designer, with a drag of a dataset onto the canvas. The Console's catalog browser serves that purpose; it is worth doing only when users ask for it.
 
 ## 10.8 Dataset definition and its changes
 
