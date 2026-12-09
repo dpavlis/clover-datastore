@@ -170,7 +170,7 @@ These work as described. Each was accepted or simply recorded. The pass decides 
 | C7 | Resolving `${…}` in identity and projection values; how a `.wsrc` stores a `latest` reference. | P4 | dev 55.2, 55.3 |
 | C8 | Rules 2 and 4 of §8.7. A catalog of delta batches, so that they are kept by age. | P5 | dev 59.4, 60.2 |
 | C9 | The *Data* tab of the execution history as a Vue component in place of the JSF tab. Decided 6 December 2026: it is package P7.6, built right after the REST of P7.1 and before the other pages. The build flag `-PbranchId=master` falls away then. | P7.6 | dev 47.2, 2.2, §14.14 |
-| C10 | CTL functions `storeAsOf` and `storeState` for replicas (they return null and `ACTIVE`). | No phase named | dev 59.3 |
+| C10 | **Done 8 December 2026,** by the build's report (not accepted, not checked here): `storeState` gives a replica the state the Replicas page shows, `storeAsOf` the time of the last successful refresh. Before: CTL functions `storeAsOf` and `storeState` for replicas (they return null and `ACTIVE`). The same day the product owner decided an extension of D28: `storeExists` true for a defined replica that isn't loaded, new `storeKind` and `storeLifetime`; built the same day with unit tests passing, by the build's report. | P8 gate | dev 59.3, report 8 Dec |
 | C11 | REST `Prefer: respond-async`. | No phase named | dev 23.5 |
 | C12 | Designer: a description for the job key `datastore_keep_namespace`; the execution-properties documentation. | No phase named | dev 37.2 |
 | C13 | The two store task types have no icon, and `datastore_maintenance` has no detail page. | A GUI package | dev 57.2 |
