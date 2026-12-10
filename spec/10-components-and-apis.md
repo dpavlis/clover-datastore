@@ -65,7 +65,15 @@ The table above lists routes. An application outside CloverDX needs more than ro
 
 **Long operations.** A query or a commit that may outlast an HTTP request can be sent with `Prefer: respond-async`. The reply is `202 Accepted` with an operation resource (`/operations/{id}`) to poll for state and result. `datastore.query.timeout` applies to both forms.
 
-**Limits and errors.** Each token has a request rate and a daily volume limit, with defaults in configuration. Errors use one JSON shape with a stable code (`DATASET_NOT_FOUND`, `SCHEMA_MISMATCH`, `QUOTA_EXCEEDED`, `REPLICA_EXPIRED`, `SNAPSHOT_GONE`, …), in the manner of the Data Manager public API.
+**Limits and errors.** Each token has a request rate and a daily volume limit, with defaults in configuration. The two limits can be changed after the token is created (D70, *decided* 10 December 2026, not built); what the token may reach (its level, namespaces and owner) and its expiry cannot.
+
+- A new route changes the two limits only. The secret stays the same.
+- The owner may always lower the limits. On a token the owner created, the owner may also raise them, up to what could be set at creation. On a token that a `data_store_admin` created for another user, only a `data_store_admin` may raise them.
+- No limit goes above the Server's maximum.
+- A change takes effect at once. A lowered daily volume counts what was already used that day.
+- Each change is audited with the old and the new value, who made it and when.
+
+ Errors use one JSON shape with a stable code (`DATASET_NOT_FOUND`, `SCHEMA_MISMATCH`, `QUOTA_EXCEEDED`, `REPLICA_EXPIRED`, `SNAPSHOT_GONE`, …), in the manner of the Data Manager public API.
 
 **Data plane.** REST calls run in the core, never through a worker lease. They are meant for application traffic and moderate loads. Loads of tens of millions of rows belong in a graph with `StoreWriter`.
 
@@ -340,6 +348,13 @@ The tabs of one dataset:
 - **Changed on 10 December 2026 (D69, *decided*, not built).** Every preview is one viewer with the same limits: 100 rows first, 100 more on request, up to 1,000; the catalog *Data* tab too, which no longer loads 1,000 rows at once (this amends D64). The viewer has the query box, folded by default, also on the Replicas page; so "to query, open the catalog browser" no longer holds. The count above the table is the number of rows loaded, and all of them can be reached in one scroll area ([§15](15-ui-review.md), 2.4 to 2.6).
 
 **API tokens.** A page listing the caller's tokens, and for a `data_store_admin` everyone's: create with expiry and limits, show the secret once, revoke (D34). For a `data_store_admin` the create dialog has an *Owner* choice, to create the token for another user ([§10.1](#101-rest-for-applications-d34)).
+
+Changed on 10 December 2026 (D70, *decided*, not built), from the product owner's review of the page:
+
+- **State filter.** *Active*, *Expired*, *Revoked*, *All*; *Active* by default. It replaces the switch that showed revoked and expired tokens.
+- **Detail panel.** A click on a row opens a read-only panel: name, owner, access level, every namespace on its own line, expiry, created, state (revoked when and by whom), the two limits, and the last use if the Server records it. Facts are label and value ([§10.9](#109-rules-for-every-web-page-d63)).
+- **Revoke** is a button in the panel and an entry of the row's menu. As built in P7 the menu button did not show and *Revoke* was reachable by right-click only; that is a defect and is fixed first.
+- **Limits.** The panel changes the rate limit and the daily volume of a token, by the rules of [§10.1](#101-rest-for-applications-d34).
 
 **API.** The pages use the public REST API. What it lacks (grants, policies, tokens, storage detail) is added to the same OpenAPI document under routes that need `ADMIN` or `data_store_admin`.
 
