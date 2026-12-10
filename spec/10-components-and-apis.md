@@ -337,6 +337,7 @@ The tabs of one dataset:
 - **Wide values.** A long string or a binary value is cut in its cell, and the full value is shown on demand.
 - **Nothing to show.** A replica that is only configured, or whose snapshot may not be served ([§8.3](08-replicas.md#83-identity-and-parameters)), shows the reason and no rows. So does a run namespace whose data was dropped, or whose tree is still running; the reason comes from the description of the run namespace, not from the refused read.
 - **Read-only.** No filtering or editing. To filter or query, the user opens the dataset in the catalog browser. The columns can be sorted, and the preview says that this orders only the 100 rows shown ([§10.9](#109-rules-for-every-web-page-d63)).
+- **Changed on 10 December 2026 (D69, *decided*, not built).** Every preview is one viewer with the same limits: 100 rows first, 100 more on request, up to 1,000; the catalog *Data* tab too, which no longer loads 1,000 rows at once (this amends D64). The viewer has the query box, folded by default, also on the Replicas page; so "to query, open the catalog browser" no longer holds. The count above the table is the number of rows loaded, and all of them can be reached in one scroll area ([§15](15-ui-review.md), 2.4 to 2.6).
 
 **API tokens.** A page listing the caller's tokens, and for a `data_store_admin` everyone's: create with expiry and limits, show the secret once, revoke (D34). For a `data_store_admin` the create dialog has an *Owner* choice, to create the token for another user ([§10.1](#101-rest-for-applications-d34)).
 
@@ -390,6 +391,7 @@ Phase P8, required since 8 December 2026. Until it is built, every component wor
 - **Rights.** It is a read by the Designer user: it needs `READ`, the user's row policy applies and the viewer says so, and it is counted and audited as a REST read is.
 - **Replicas.** The preview reads the current snapshot, shows its time, and never starts a refresh. As built in P8.1: a preview of a dormant replica is refused, where a REST read would ask for a refresh; a preview counts as a use of the replica, as a REST read does, so it delays the purge for disuse; and the preview of a `StoreQuery` shows no snapshot time, because a statement may read several replicas.
 - **Limits.** 100 rows, long values cut, a time limit on the statement. It is not an export. As built in P8.1 the time limit is the one of dataset SQL (`datastore.query.timeout`, 5 minutes by default); there is no shorter one for a preview. A long value is shown cut, with a note, and cannot be opened in full. Dates are shown in the Server's default time zone. The viewer does not say that the order is the database's or that sorting a column orders only the rows shown, as the Console's preview does.
+- **Changed on 10 December 2026 (D69, *decided*, not built).** The preview loads 100 rows first and 100 more on request, up to 1,000, through a limit argument of the web service operation. The SQL dialog of `StoreQuery` and the filter editor of `StoreReader` get a *Preview*. The row-number column is narrow. The viewer says that the order is the database's ([§15](15-ui-review.md), 2.5, 2.13, 2.14).
 - **Not for `run.*`.** A run dataset has no rows at design time; the data of a run is seen on its edges and in the *Data* tab of the run.
 
 **Server projects only.** In a local project the editors that need the Server, the checks and the preview are disabled with a message saying that the Data Store needs a Server (D22). The attributes stay editable as text.
@@ -512,12 +514,42 @@ retention: { field: event_date, deleteAfter: P5Y }
 - **Guided forms.** Each step of a form in steps says what the step is for, and each field has a hint.
 - **Text and links in one line.** A link beside text sits on the same line and the same baseline as the text.
 
+**Added on 10 December 2026** (D69, from the product owner's review of the pages; the places each rule applies to are in [§15](15-ui-review.md))
+
+- **Counts.** An entry that stands for a set (a namespace, a group) shows the size of the set beside its name.
+- **Descriptions on hover.** In a list of named objects, the hover of an entry shows the object's description when the row does not show it in full.
+- **Facts as pairs.** Properties of an object are shown as label and value, one property per line or cell, the label in another style.
+- **Messages use labels.** A message names a field by the label on the page, not by the name of an API field.
+- **Counts are of loaded rows.** The number above a table is the number of rows loaded. All of them can be reached, in one scroll area, with a visible scroll bar.
+- **Runs in progress.** A list of runs includes the run in progress, marked as running, and updates when it ends without blanking the list.
+- **Fold what is seldom used.** An optional input that most visits do not need, such as the query box, is folded by default and takes one line.
+- **One control per action.** A view does not offer the same action twice; no button that only opens a tab of the same panel.
+- **Descriptions are multi-line.** A description field is a multi-line field: several lines in a dialog of its own; one line that grows with the text in a busy form.
+- **Lists are edited item by item.** *Add* and *Edit* open the item; the list changes on confirm and never holds an empty item.
+- **One viewer.** Every preview uses the same viewer, with the same limits (100 rows, 100 more on request, up to 1,000) and the folded query box ([§10.6](#106-server-console-data-store-pages)).
+
 **Building and testing**
 
 - **Console components first.** A page uses the components of the Console's own library and looks like the Data Manager and Data Sets pages. A new component is built only where none fits. The DevExtreme grid is not used.
 - **Each rule has a test.** Wording and formatting are covered by unit tests of the components. Layout is covered by a Selenium check of the page's own content at 1280 px. The gate report of a phase with pages says which rules were checked and how ([§14.6](14-implementation-plan.md#146-the-phase-gate)).
 - **Review by another.** Each new page is reviewed on a running Server by an agent or a person other than its builder, against these rules.
 - **Code.** A line of frontend code is at most 100 characters long, except a single text of the translation file.
+
+## 10.10 Rules for every Designer dialog (D69)
+
+*Decided* by the product owner on 10 December 2026, from his review of the Designer dialogs; not built. Until then the Designer had no such list, and [§10.9](#109-rules-for-every-web-page-d63) binds web pages only. The rules hold for every dialog and editor of the Data Store in the Designer. The places each rule applies to are in [§15](15-ui-review.md).
+
+1. **Labels, not ids.** Messages, hints and dialog texts name an attribute by its label, as the user sees it in the dialog. The id appears only in the hover of the label. The four store components no longer pass on the `[attribute = …]` prefix in their messages. A coded value is named by its label, with the code in brackets where the user may type it.
+2. **Hover explains.** Every store attribute has a description, shown in the hover of its label. The format of the hover is shared by all components and stays as it is; changing it is a proposal to the Designer team.
+3. **Facts as `Label: value`,** one per line, labels in bold.
+4. **Plain words** in hints and messages, as in §10.9: "10 minutes; written 10m", not `PT10M`. The text forms the components accept ([§10.7](#107-designer)) do not change.
+5. **Lists are edited item by item.** *Add…* and *Edit…* open the item; no empty rows. The indexes editor has no *Move Up* and *Move Down*.
+6. **Preview wherever a read is edited,** with the common limits: 100 rows, more by 100 up to 1,000.
+7. **Widths fit the value.** A column or field is as wide as its values need.
+8. **Descriptions are multi-line.**
+9. **The description of a listed object is one hover away,** and a namespace in a tree shows its number of datasets.
+10. **The text is the truth; Server projects only; a failure is a message, never an empty list** ([§10.7](#107-designer)).
+11. **Each rule has a check.** Logic and texts in unit tests; the look by hand in a running Designer, with the steps written into the gate report.
 
 ---
 

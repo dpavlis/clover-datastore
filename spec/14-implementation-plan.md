@@ -536,6 +536,28 @@ Added on 8 December 2026 (D67, *decided* the same day). A package of its own aft
 
 The order inside the package follows what depends on what: the file format with export first, then plan, then apply, then the lock, then origin and drift with their Console parts, and the configuration export and import last.
 
+## 14.19 Changes from the review of 10 December 2026 (D69)
+
+Added on 10 December 2026. The product owner's review of the Console pages and the Designer dialogs gave eleven packages, U1 to U11. Their content, the files and the tests are in [§15](15-ui-review.md), section 5; the answers to its questions are in section 4 and hold over the text of section 2.
+
+| # | Package | Size |
+|---|---|---|
+| U1 | Console catalog: count tags in the namespace list and header; description on hover in the namespace, dataset and Replicas lists | Small |
+| U2 | Console: multi-line description field in its three dialogs | Small |
+| U3 | Console Replicas page: remove the duplicate *Preview* button; the running row in *Refresh history* | Small to medium |
+| U4 | Console rows viewer: one scroll area, count wording | Small |
+| U5 | Console rows viewer: folded query box in the shared viewer; the row-policy banner for a query result; 100 rows and *Load 100 more* up to 1,000 in every preview | Medium |
+| U6 | Designer texts: messages with labels and without the prefix; a description for every store attribute; multi-line descriptions | Medium |
+| U7 | Designer dataset dialog: facts as `Label: value`; count and hover in the catalog tree | Small |
+| U8 | Designer preview: narrow row-number column; 100 more up to 1,000; *Preview* in the SQL dialog and the filter editor; the note on order | Medium |
+| U9 | Designer indexes editor rebuilt; the field lists of the definition form | Medium |
+| U10 | Standing rules: the web `AGENTS.md` follows §10.9; an `AGENTS.md` for the Designer dialogs follows §10.10 | Small |
+| U11 | Library wizard: replica settings. A decision of its own; not started | Large |
+
+- **U11 starts with two checks:** reproduce the "obsolete format" message the product owner saw when editing a library and find its cause; and confirm or rule out that the wizard drops a hand-written `replica` block of `library.json` on save. The design of the replica step follows only after that, with all capability fields of [§8.2](08-replicas.md).
+- **Not decided:** whether U1 to U10 are a condition of the P8 gate or a round after it.
+- A Designer dialog cannot be driven by the build; each Designer package writes down the steps of its manual check.
+
 ---
 
 ← [13. Open questions](13-questions.md) · [Index](README.md) · [Appendix A: code references](appendix-a-code-references.md) →
