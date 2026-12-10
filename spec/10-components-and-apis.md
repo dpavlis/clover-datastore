@@ -72,6 +72,7 @@ The table above lists routes. An application outside CloverDX needs more than ro
 - No limit goes above the Server's maximum.
 - A change takes effect at once. A lowered daily volume counts what was already used that day.
 - Each change is audited with the old and the new value, who made it and when.
+- For this the store records with each token who created it, who revoked it, and when it was last used (*decided* 10 December 2026). The last use is written when a call authenticates with the token, at most once every 5 minutes per token, so it costs no write per call. A token from before, with no creator recorded, counts as created by an admin for its owner.
 
  Errors use one JSON shape with a stable code (`DATASET_NOT_FOUND`, `SCHEMA_MISMATCH`, `QUOTA_EXCEEDED`, `REPLICA_EXPIRED`, `SNAPSHOT_GONE`, …), in the manner of the Data Manager public API.
 
@@ -352,7 +353,7 @@ The tabs of one dataset:
 Changed on 10 December 2026 (D70, *decided*, not built), from the product owner's review of the page:
 
 - **State filter.** *Active*, *Expired*, *Revoked*, *All*; *Active* by default. It replaces the switch that showed revoked and expired tokens.
-- **Detail panel.** A click on a row opens a read-only panel: name, owner, access level, every namespace on its own line, expiry, created, state (revoked when and by whom), the two limits, and the last use if the Server records it. Facts are label and value ([§10.9](#109-rules-for-every-web-page-d63)).
+- **Detail panel.** A click on a row opens a read-only panel: name, owner, access level, every namespace on its own line, expiry, created, state (revoked when and by whom), the two limits, who created it, and the last use, which is exact to 5 minutes. A value the store did not record for an older token shows as "not recorded". Facts are label and value ([§10.9](#109-rules-for-every-web-page-d63)).
 - **Revoke** is a button in the panel and an entry of the row's menu. As built in P7 the menu button did not show and *Revoke* was reachable by right-click only; that is a defect and is fixed first.
 - **Limits.** The panel changes the rate limit and the daily volume of a token, by the rules of [§10.1](#101-rest-for-applications-d34).
 
