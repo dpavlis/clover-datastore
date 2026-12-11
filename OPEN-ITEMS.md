@@ -16,6 +16,7 @@ Compiled 6 December 2026, with the build at P3.6 (database replicas; gate pendin
 | D | What has not been tested | Plan the test, or accept the gap |
 | E | Changes the specification still needs | Write them |
 | F | Points whose state the sources did not make clear, with the build's answers of 6 December | Nothing; kept as a record |
+| G | Small things and inconsistencies, collected to be fixed together | Fix in one round when the list is worth a rebuild |
 
 ---
 
@@ -293,3 +294,13 @@ The build answered these from the code and tests as they are. Points that stay o
 | F10 | Acceptance of the P0 gate | Not recorded in the report. Accepted on 2 December 2026, confirmed by the product owner. | Closed (A24) |
 | F11 | Data Manager integration suite since the P1 gate | Not run. | D11 |
 | F12 | P3 work on a cluster | Not run. | D7 |
+
+---
+
+## G. Small things and inconsistencies, to fix together
+
+Started on 11 December 2026 by the product owner: small points are collected here and fixed in one round, not each with a rebuild of its own. Each entry says what to change, so that the round needs no new decision.
+
+| # | Point | What to do | Source |
+|---|---|---|---|
+| G1 | The number of rows of a dataset is worded differently in two places. The Designer says "about 2.4 million" and "not known yet"; the Console's catalog says "about 2.4M" and "unknown". Rule 13 of §10.10 asks for one wording. | Use the Designer's wording in the Console's catalog too: plain words, as §10.9 asks. | build report on V7, 11 Dec; decided by the product owner the same day |
