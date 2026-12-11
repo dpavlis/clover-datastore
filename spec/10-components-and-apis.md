@@ -571,7 +571,7 @@ retention: { field: event_date, deleteAfter: P5Y }
 
 - **A detail can have the page.** Where a list and the detail of one entry share a page, the detail can be maximised and can be opened in a window of its own. Each has an address.
 - **Short facts first.** In a header, short facts come first on one line. A text that can be long is below them, shows at most three lines, and can be unfolded in place; its hover shows the whole text.
-- **Confirmations have three parts.** The title says the action and names the object. The information says what is lost. The warning, what cannot be undone, is on a line of its own, in bold. The body does not repeat the title.
+- **Confirmations have three parts.** The title says the action and names the object. The information says what is lost. The warning, what cannot be undone, is on a line of its own, in bold. The body does not repeat the title. The red button and the warning are for an action that loses something. An action that changes what others see and can be undone, such as the rollback of a replica, is confirmed too, never on *Enter*, without them: its third line says how it is undone (decided 11 December 2026).
 - **Never on Enter.** A destructive action is never the default: *Enter* does not confirm it, and the focus starts on *Cancel*.
 - **Names stand out.** In the title and the text of a dialog, the name of the object has a look of its own, the same everywhere: fixed-width on a light grey ground.
 - **No parser output.** An error of a statement gives the position, what was found there and what to do. It never lists what a parser expected.
