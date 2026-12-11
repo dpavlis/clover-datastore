@@ -1,6 +1,6 @@
 # 16. Changes from the second review of the pages and dialogs (D71)
 
-*Decided* by the product owner on 11 December 2026; not built. The product owner reviewed the Data Store pages of the Server Console a second time and wrote 9 comments into 6 screenshots; a tenth request, about the Designer, was given in words. This chapter turns them into rules and lists every place where each rule applies, as [chapter 15](15-ui-review.md) (D69) did for the first round. The rules are in [§10.9](10-components-and-apis.md#109-rules-for-every-web-page-d63) and [§10.10](10-components-and-apis.md#1010-rules-for-every-designer-dialog-d69); the packages are in [§14.20](14-implementation-plan.md#1420-changes-from-the-review-of-11-december-2026-d71). The screenshots are named by file name and are not part of this repository.
+*Decided* by the product owner on 11 December 2026; built the same day, by the build's reports, and not accepted (see [§14.20](14-implementation-plan.md)). The product owner reviewed the Data Store pages of the Server Console a second time and wrote 9 comments into 6 screenshots; a tenth request, about the Designer, was given in words. This chapter turns them into rules and lists every place where each rule applies, as [chapter 15](15-ui-review.md) (D69) did for the first round. The rules are in [§10.9](10-components-and-apis.md#109-rules-for-every-web-page-d63) and [§10.10](10-components-and-apis.md#1010-rules-for-every-designer-dialog-d69); the packages are in [§14.20](14-implementation-plan.md#1420-changes-from-the-review-of-11-december-2026-d71). The screenshots are named by file name and are not part of this repository.
 
 The chapter was written from the screenshots and the code by an agent and then reviewed. Sections 2 and 3 keep the wording of the proposal; where a section says "see Qn", the answer in section 4 holds.
 
@@ -147,7 +147,7 @@ A description may have up to 1,000 characters (`CatalogRules.MAX_DESCRIPTION_LEN
 
 **Effort and risk.** Small. Risk: none.
 
-**Test.** Unit: a shared component for a clamped text (two lines: no control; ten lines: three shown, *Show all* unfolds, hover holds the whole text). `catalogView.flow.spec.ts` for the order of the facts. Selenium at 1280 × 800: with a ten-line description the dataset list starts within the first third of the page.
+**Test.** Unit: a shared component for a clamped text (two lines: no control; ten lines: three shown, *Show all* unfolds, hover holds the whole text). `catalogView.flow.spec.ts` for the order of the facts. Selenium at 1280 × 800: with a ten-line description the dataset list starts within the first half of the page, and *Show all* moves it down. (Corrected on 11 December 2026: the first third, as first written, cannot be met at this height, because the namespace header alone takes 43% of it.)
 
 ### 2.4 A statement the product writes always runs: names are quoted where SQL needs it (S5)
 

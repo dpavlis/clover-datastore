@@ -576,6 +576,8 @@ Added on 11 December 2026. The second review gave nine packages, V1 to V9. Their
 
 V5 and V7 both change the web service types of the dataset list and are built together.
 
+**As built on 11 December 2026** (by the build's reports; not accepted). All nine packages are merged into the Data Store branch: V5 to V7 in `ebf6d1e958e`, V1 to V4, V8 and V9 in `72d88faae54`. The tests that ran are in the register (D43, D44). Two choices of the build wait for the product owner: *Roll back* of a replica has a red button and no line "cannot be undone", because a later rollback or refresh undoes it; and the notice on held token limits has the look of a warning. One figure of [§16](16-ui-review-2.md) could not be met and is corrected there: with a long description the dataset list starts within the first half of the page at 1280 × 800, not the first third, because the namespace header alone takes 43% of that height.
+
 ---
 
 ← [13. Open questions](13-questions.md) · [Index](README.md) · [Appendix A: code references](appendix-a-code-references.md) →

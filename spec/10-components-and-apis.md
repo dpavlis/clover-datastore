@@ -69,13 +69,14 @@ The table above lists routes. An application outside CloverDX needs more than ro
 
 - A new route changes the two limits only. The secret stays the same.
 - The owner may always lower the limits. On a token the owner created, the owner may also raise them, up to what could be set at creation. On a token that a `data_store_admin` created for another user, only a `data_store_admin` may raise them.
-- No limit goes above the Server's maximum (D72, *decided* 11 December 2026, not built). The maximum is a setting of its own, apart from the default:
+- No limit goes above the Server's maximum (D72, *decided* 11 December 2026, built the same day, not accepted). The maximum is a setting of its own, apart from the default:
   - `datastore.rest.maxRateLimit` is the hard limit of requests per minute for one token. Nobody can exceed it, a `data_store_admin` included; raising it is a change of the Server's configuration.
   - `datastore.rest.defaultRateLimit` is the rate of a token that names none. The store refuses to start if the default is above the maximum. Where the maximum is not set, it equals the default.
   - Creating a token and changing one both refuse a rate above the maximum.
   - Each call is held to the lower of the token's rate and the maximum, so a maximum lowered later binds existing tokens at once. The tokens page shows when a stored rate is held down.
   - The daily volume has the same pair, a default and a maximum; a maximum that is not set means no hard limit.
   - A total limit across all tokens is not part of this; it is left for later.
+  - As built on 11 December 2026 (by the build's reports): before D72 a token stored with a rate above the default was held to the default, so the default was the maximum in effect. The page shows a held rate as "5,000 per minute, held to 1,000 by the Server", and the dialog *Change limits* names the maximum. A call with a user's login in place of a token is held to the default. The rate column of the tokens page sorts by the stored rate, not by the rate in effect.
 - A change takes effect at once. A lowered daily volume counts what was already used that day.
 - Each change is audited with the old and the new value, who made it and when.
 - For this the store records with each token who created it, who revoked it, and when it was last used (*decided* 10 December 2026). The last use is written when a call authenticates with the token, at most once every 5 minutes per token, so it costs no write per call. A token from before, with no creator recorded, counts as created by an admin for its owner.
@@ -185,7 +186,7 @@ datastore.rest.defaultRateLimit=
 
 **Not supported, by decision (Q27, 1 December 2026):** `UPDATE`, `DELETE` and `MERGE` statements, and DDL such as `CREATE TABLE … AS SELECT`. Rows are changed through `StoreWriter` (upsert, replace) and datasets are created through `StoreOperation`. This holds for now and can be revisited once the first release is in use.
 
-**Reserved words (D71, *decided* 11 December 2026, not built).** Dataset SQL is parsed by a standard SQL parser, so a namespace, dataset or field whose name is a reserved word of SQL, such as `rows`, is written in double quotes in a statement: `SELECT * FROM p8rep."rows"`. The Server gives each name in its SQL form, and the Console and the Designer use that form wherever they write or insert a name. Such a name is allowed; creating one gives a warning, not a refusal. A syntax error names the position and what to do, and does not list the parser's tokens ([§16](16-ui-review-2.md), 2.5).
+**Reserved words (D71, *decided* 11 December 2026, built the same day, not accepted).** Dataset SQL is parsed by a standard SQL parser, so a namespace, dataset or field whose name is a reserved word of SQL, such as `rows`, is written in double quotes in a statement: `SELECT * FROM p8rep."rows"`. The Server gives each name in its SQL form, and the Console and the Designer use that form wherever they write or insert a name. Such a name is allowed; creating one gives a warning, not a refusal. A syntax error names the position and what to do, and does not list the parser's tokens ([§16](16-ui-review-2.md), 2.5).
 
 ## 10.3 Structured read
 
@@ -565,7 +566,7 @@ retention: { field: event_date, deleteAfter: P5Y }
 - **Lists are edited item by item.** *Add* and *Edit* open the item; the list changes on confirm and never holds an empty item.
 - **One viewer.** Every preview uses the same viewer, with the same limits (100 rows, 100 more on request, up to 1,000) and the folded query box ([§10.6](#106-server-console-data-store-pages)).
 
-**Added on 11 December 2026** (D71, from the product owner's second review; the places each rule applies to are in [§16](16-ui-review-2.md))
+**Added on 11 December 2026** (D71, built the same day, not accepted; from the product owner's second review; the places each rule applies to are in [§16](16-ui-review-2.md))
 
 - **A detail can have the page.** Where a list and the detail of one entry share a page, the detail can be maximised and can be opened in a window of its own. Each has an address.
 - **Short facts first.** In a header, short facts come first on one line. A text that can be long is below them, shows at most three lines, and can be unfolded in place; its hover shows the whole text.
