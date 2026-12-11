@@ -40,7 +40,7 @@ P2 and P3 can be built in parallel. P6 and P7 need nothing from P4 or P5. The or
 
 **Phases added on 1 December 2026.** The MCP tools, the Server Console pages for browsing the catalog, and the Designer dataset picker were named in the spec but placed in no phase. They are now specified ([§10.5](10-components-and-apis.md#105-mcp-tools) to [§10.7](10-components-and-apis.md#107-designer)) and are phases P6, P7 and P8. Until P7, the user interfaces of the store are the *Data* tab of the execution history (P2) and the Replicas page (P3); everything else goes through components and REST.
 
-**Where the build stands (7 December 2026).**
+**Where the build stands (11 December 2026).**
 
 | Phase | State | Gate result |
 |---|---|---|
@@ -50,10 +50,11 @@ P2 and P3 can be built in parallel. P6 and P7 need nothing from P4 or P5. The or
 | After P2 | Done | The lease executors moved out of the engine (D58); loads batch by size (D59); the Oracle load was made fast enough; the first test of the obfuscated build found and fixed two defects (D60). |
 | P3 | Accepted 7 December 2026 | The gate passed on PostgreSQL, single node and two-node cluster, with the Selenium tests of the Replicas page and of the *Data* tab on Firefox, and the live Xero test. By decision of the product owner this gate ran without Oracle, without the obfuscated build and without the load benchmark. Not verified at the final commit: Oracle, the obfuscated build, live SQL Server, MySQL and MariaDB as sources, and the web app in the release bundle. |
 | P7 | Accepted 8 December 2026 | The gate passed on PostgreSQL, single node and two-node cluster: 141 integration tests with none failed and 5 skipped, the four Data Store page tests on Firefox (37 tests, the catalog on a dataset of 10M rows), and the cluster tests with a node failover. Not run at this gate: Oracle, SQL Server, the obfuscated build and the live Xero test. One finding: the query box does not show the row-policy banner, although its rows are filtered. |
-| P8 | In progress | Widened and made required on 8 December 2026 (D68). Built so far: the web service operations for the Designer (P8.1) and the components accepting the text forms of the Designer's editors. |
+| P8 | Built; the product owner's check by hand is going on; not accepted | Widened and made required on 8 December 2026 (D68). All packages are built. The gate report includes a run on Oracle. Running the real Designer found defects that the tests had not: the obfuscated build renamed the preview action, the obfuscated Server could not start, and the dataset editor used a package that is not exported; all fixed. The new components have icons of their own since 11 December 2026. |
+| After P8 | Built, not accepted | The changes from the product owner's two reviews of the pages and dialogs and what followed: D69 (first review), D70 (API tokens page), D71 (second review), D72 (a hard maximum for token limits), D73 (access at namespace level). Runs of 11 December 2026, by the build's reports: PostgreSQL, the page tests on Firefox, Oracle, the two-node cluster and the obfuscated build passed; SQL Server, which is not a gate, passed after one fix. Not run yet on PostgreSQL: the tests of D73. The library wizard's replica step (U11 of D69) waits for a decision of its own. |
 | P4, P5, P6, P9, P10 | Not started | P9 (D66) and P10 (D67) were added on 8 December 2026. |
 
-What the build changed in the design is written into the chapters and listed as D50 to D62 in [§12](12-decisions.md#12-decision-register).
+What the build changed in the design is written into the chapters, in paragraphs marked *as built*, and listed in [§12](12-decisions.md#12-decision-register) (D50 to D62 for P0 to P2; later decisions carry their own status).
 
 **What the gates test against (decided 1 December 2026, changed by D60 on 3 and 4 December 2026).**
 
