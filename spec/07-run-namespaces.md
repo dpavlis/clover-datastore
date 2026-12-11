@@ -273,7 +273,7 @@ Some orchestrations leave the ExecuteGraph tree. A jobflow can finish and trigge
 
 **D20 (Q5). Option C now, option B later.** Scratch namespaces ship with run namespaces:
 
-- **Creation.** `CREATE_NAMESPACE` is idempotent for the same creator and name, so a retried jobflow does not fail. The TTL can be extended (`EXTEND_TTL`) and the namespace dropped early (`DROP_NAMESPACE`).
+- **Creation.** `CREATE_NAMESPACE` is idempotent for the same creator and name, so a retried jobflow does not fail. As built, creating a scratch namespace that exists succeeds for its creator and the result record says `changed` = false. The TTL can be extended (`EXTEND_TTL`) and the namespace dropped early (`DROP_NAMESPACE`).
 - **Contents.** Datasets in a scratch namespace are `PERSISTENT` within it. They live as long as the namespace does. Retention rules (D48) apply to them.
 - **The definition.** The three operations take a `namespace` attribute. `ttl`, `grant`, `quota` and `description` are members of the operation's JSON definition. A grant names a user or a group and a level, in the shape the configuration export uses.
 - **The TTL** is capped at `datastore.scratch.maxTtl`. `EXTEND_TTL` beyond the cap is shortened to it, with a message, and does not fail.

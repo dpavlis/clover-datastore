@@ -3,7 +3,7 @@
 
 | Element | Purpose | Notes |
 |---|---|---|
-| `StoreReader` | Structured read of `ns.dataset` ([§10.3](#103-structured-read)) | Metadata from the catalog (`MetadataProvider`), freshness options for replicas, output of freshness info as dictionary or graph properties |
+| `StoreReader` | Structured read of `ns.dataset` ([§10.3](#103-structured-read)) | Metadata from the catalog (`MetadataProvider`), freshness options for replicas (`maxStaleness`, `onStale`, `waitTimeout`, `repin`). As built it has no output of freshness information as dictionary or graph properties; a graph reads the state and the time of a replica with the CTL functions `storeState` and `storeAsOf` (D28). |
 | `StoreWriter` | Append, upsert, delete by key or replace into `ns.dataset` ([§10.4](#104-writing)) | `createIfMissing` with lifetime, expected schema version, batch and commit size, rejected-record port |
 | `StoreQuery` | Dataset SQL ([§10.2](#102-sql-scope-d42)): a `SELECT` with output records, or an `INSERT INTO … SELECT` with a row count | Result metadata derived from the compiler at design time through the server |
 | `StoreOperation` | Jobflow-style control: CREATE, DROP, TRUNCATE, ALTER ([§10.8](#108-dataset-definition-and-its-changes)), PUBLISH, REFRESH_REPLICA, WAIT_FRESH, plus CREATE_NAMESPACE, EXTEND_TTL and DROP_NAMESPACE for scratch namespaces (D20) | One operation per input record, like the file operation components |
@@ -18,7 +18,8 @@
 
 Details of the components as built:
 
-- `StoreOperation` takes the dataset or namespace definition as a JSON `definition`.
+- `StoreOperation` takes the dataset or namespace definition as a JSON `definition`. A duration inside that JSON (`ttl`, `timeout`, `maxStaleness`) is written in the ISO form only (`PT10M`); the component attributes also accept the short form (`10m`).
+- `StoreOperation` refuses to run without an operation, and without a namespace where the operation needs one. The component's descriptor does not mark the two attributes as required, so the Designer shows no marker for them; the documentation page calls them required.
 - `StoreReader` takes `filterParameters` as `name=value` pairs separated by `;` or a new line.
 - `StoreQuery` writes one record with the row count to its second output port for an `INSERT`.
 - `storeRowCount` is an exact `COUNT(*)` under the caller's row policy.
@@ -408,7 +409,7 @@ Phase P8, required since 8 December 2026. Until it is built, every component wor
 | `keyFields` | `StoreWriter` | The key editor, as built |
 | `retentionField` | `StoreWriter` | The field editor, limited to date fields of the input |
 | `indexes` | `StoreWriter` | **New.** A list of indexes, each with its fields chosen from the input and a unique mark |
-| `definition` | `StoreOperation` | **New.** A form for the chosen operation (create a dataset, create a namespace, alter) that writes the JSON. The JSON stays editable as text. |
+| `definition` | `StoreOperation` | **New.** A form for the chosen operation that writes the JSON. The JSON stays editable as text. As built the form covers CREATE, ALTER, PUBLISH, CREATE_NAMESPACE, EXTEND_TTL, REFRESH_REPLICA and WAIT_FRESH; the first design named only the first three kinds. |
 
 - **The text is the truth.** An editor reads and writes the attribute's text and keeps what it does not understand. Where an existing editor writes another form than the component reads today, the component accepts both (*decided* 8 December 2026): a sort as `name DESC` or as the editor's `name(d)`, a duration as ISO `PT10M` or as the editor's `10m`.
 - **Graph parameters.** Every editor accepts a `${…}` reference in place of a value. The dataset editor resolves a parameter to show the dataset, and offers to write a graph parameter that holds the chosen namespace, since jobs name a namespace by parameter to stay portable ([§6.1](06-namespaces.md#61-linking-a-namespace-to-a-sandbox-d24)).
