@@ -69,7 +69,13 @@ The table above lists routes. An application outside CloverDX needs more than ro
 
 - A new route changes the two limits only. The secret stays the same.
 - The owner may always lower the limits. On a token the owner created, the owner may also raise them, up to what could be set at creation. On a token that a `data_store_admin` created for another user, only a `data_store_admin` may raise them.
-- No limit goes above the Server's maximum.
+- No limit goes above the Server's maximum (D72, *decided* 11 December 2026, not built). The maximum is a setting of its own, apart from the default:
+  - `datastore.rest.maxRateLimit` is the hard limit of requests per minute for one token. Nobody can exceed it, a `data_store_admin` included; raising it is a change of the Server's configuration.
+  - `datastore.rest.defaultRateLimit` is the rate of a token that names none. The store refuses to start if the default is above the maximum. Where the maximum is not set, it equals the default.
+  - Creating a token and changing one both refuse a rate above the maximum.
+  - Each call is held to the lower of the token's rate and the maximum, so a maximum lowered later binds existing tokens at once. The tokens page shows when a stored rate is held down.
+  - The daily volume has the same pair, a default and a maximum; a maximum that is not set means no hard limit.
+  - A total limit across all tokens is not part of this; it is left for later.
 - A change takes effect at once. A lowered daily volume counts what was already used that day.
 - Each change is audited with the old and the new value, who made it and when.
 - For this the store records with each token who created it, who revoked it, and when it was last used (*decided* 10 December 2026). The last use is written when a call authenticates with the token, at most once every 5 minutes per token, so it costs no write per call. A token from before, with no creator recorded, counts as created by an admin for its owner.
