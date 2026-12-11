@@ -341,6 +341,12 @@ The tabs of one dataset:
   - An error shows the compiler's message with its position in the statement.
   - The box uses `/query` with the row limit and the read-only switch of [§10.1](#101-rest-for-applications-d34) (*planned* for P7).
 
+**Access at namespace level (D73, *decided* 11 December 2026, not built).** As built in P7 the grants of a namespace were shown only in the *Access* tab of a dataset, so a namespace without datasets had no place to manage access, and the same namespace grants appeared under every dataset.
+
+- **Namespace.** The namespace has an *Access* view of its own, beside its header, also when it has no datasets. It shows and edits the explicit grants on the namespace, and shows the grants derived from a linked sandbox or workspace with their origin (D24).
+- **Dataset.** The *Access* tab of a dataset keeps what belongs to the dataset: the grants that narrow the namespace for it, and its row policies. A line above them says what the namespace gives, with a link to the namespace's view.
+- **Effective access.** Both places answer "what may this user or group do here, and why": the effective level, and each reason as a fact (an explicit grant, a grant to a group the user is in, a grant derived from a sandbox permission, `data_store_admin`, a narrowing grant on the dataset); for a dataset also the row policies that apply. The Server computes it with the code that checks access. A holder of `ADMIN` or a `data_store_admin` may ask for anyone; every user may ask for themself.
+
 **Preview** (*decided* 6 December 2026). Wherever the Console lists data the store holds, the user can look at its first 100 rows, to inspect what is stored. It is one component, used in three places:
 
 | Place | Offered for | Phase |
