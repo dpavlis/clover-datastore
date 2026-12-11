@@ -30,4 +30,5 @@ Conventions:
 - [13. Open questions](13-questions.md)
 - [14. Implementation plan for coding agents](14-implementation-plan.md)
 - [15. Changes from the review of the pages and dialogs](15-ui-review.md)
+- [16. Changes from the second review of the pages and dialogs](16-ui-review-2.md)
 - [Appendix A: code references](appendix-a-code-references.md)

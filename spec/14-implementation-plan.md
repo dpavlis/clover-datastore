@@ -558,6 +558,24 @@ Added on 10 December 2026. The product owner's review of the Console pages and t
 - **Not decided:** whether U1 to U10 are a condition of the P8 gate or a round after it.
 - A Designer dialog cannot be driven by the build; each Designer package writes down the steps of its manual check.
 
+## 14.20 Changes from the review of 11 December 2026 (D71)
+
+Added on 11 December 2026. The second review gave nine packages, V1 to V9. Their content, the files and the tests are in [§16](16-ui-review-2.md), section 5; the answers in its section 4 hold over the text of section 2.
+
+| # | Package | Size |
+|---|---|---|
+| V1 | The look at a Server with D70, and the row menu of the three tables. Done by the build on 11 December 2026 (its report): the menu button drew as an empty square because of an icon the Console's font lacks; fixed, with a test for missing icons. Left of V1: the columns of the dataset table use the room of a wide window | Small |
+| V2 | One confirmation component for the store: three parts, the name's look, no *Enter*, focus on *Cancel*; the twelve confirmations moved to it; every title names its object | Medium |
+| V3 | The name's look in the other dialogs of the store | Small |
+| V4 | Short facts first and the description cut to three lines with *Show all*: namespace header, dataset detail, replica *Overview* | Small |
+| V5 | Dataset SQL on the Server: the SQL form of a name in the REST answers and the web service views; the syntax error without the token list, with the reserved-word hint | Medium |
+| V6 | Clients of V5: the Console box and the Designer's SQL dialog write the SQL form; the warning where a reserved-word name is created | Small |
+| V7 | Rows in the Designer: the estimate through the web service, in the detail of *Select Dataset*, the hover of the tree and the preview's info line | Small to medium |
+| V8 | Maximise and *Open in a new window* for the dataset detail and the opened replica; the address follows the selection | Medium |
+| V9 | Standing rules: the two `AGENTS.md` files follow §10.9 and §10.10 | Small |
+
+V5 and V7 both change the web service types of the dataset list and are built together.
+
 ---
 
 ← [13. Open questions](13-questions.md) · [Index](README.md) · [Appendix A: code references](appendix-a-code-references.md) →

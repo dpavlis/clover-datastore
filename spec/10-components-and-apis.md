@@ -179,6 +179,8 @@ datastore.rest.defaultRateLimit=
 
 **Not supported, by decision (Q27, 1 December 2026):** `UPDATE`, `DELETE` and `MERGE` statements, and DDL such as `CREATE TABLE … AS SELECT`. Rows are changed through `StoreWriter` (upsert, replace) and datasets are created through `StoreOperation`. This holds for now and can be revisited once the first release is in use.
 
+**Reserved words (D71, *decided* 11 December 2026, not built).** Dataset SQL is parsed by a standard SQL parser, so a namespace, dataset or field whose name is a reserved word of SQL, such as `rows`, is written in double quotes in a statement: `SELECT * FROM p8rep."rows"`. The Server gives each name in its SQL form, and the Console and the Designer use that form wherever they write or insert a name. Such a name is allowed; creating one gives a warning, not a refusal. A syntax error names the position and what to do, and does not list the parser's tokens ([§16](16-ui-review-2.md), 2.5).
+
 ## 10.3 Structured read
 
 **D46 (proposed). This specification is self-contained.** It was written as an addition to an earlier document, the *Dataset Store — Technical Specification* of 8 November 2026, and cited it by section number. A reader should not need a second document, and the section numbers cited do not match the copy of that document that survives. The parts that this spec took from it by reference are therefore defined here: the structured read (this section), writing ([§10.4](#104-writing)), the form of a row policy ([§5.6](05-architecture.md#56-security)) and the acceptance statements of P0 and P1 ([§11.1](11-phasing.md#111-acceptance-statements)). They are restated from what the rest of this spec requires of them, and are proposals like any other.
@@ -544,6 +546,17 @@ retention: { field: event_date, deleteAfter: P5Y }
 - **Lists are edited item by item.** *Add* and *Edit* open the item; the list changes on confirm and never holds an empty item.
 - **One viewer.** Every preview uses the same viewer, with the same limits (100 rows, 100 more on request, up to 1,000) and the folded query box ([§10.6](#106-server-console-data-store-pages)).
 
+**Added on 11 December 2026** (D71, from the product owner's second review; the places each rule applies to are in [§16](16-ui-review-2.md))
+
+- **A detail can have the page.** Where a list and the detail of one entry share a page, the detail can be maximised and can be opened in a window of its own. Each has an address.
+- **Short facts first.** In a header, short facts come first on one line. A text that can be long is below them, shows at most three lines, and can be unfolded in place; its hover shows the whole text.
+- **Confirmations have three parts.** The title says the action and names the object. The information says what is lost. The warning, what cannot be undone, is on a line of its own, in bold. The body does not repeat the title.
+- **Never on Enter.** A destructive action is never the default: *Enter* does not confirm it, and the focus starts on *Cancel*.
+- **Names stand out.** In the title and the text of a dialog, the name of the object has a look of its own, the same everywhere: fixed-width on a light grey ground.
+- **No parser output.** An error of a statement gives the position, what was found there and what to do. It never lists what a parser expected.
+- **The row menu is visible.** A table whose rows have actions shows the menu button in every row at every width; the right-click menu is an addition, never the only way. Every icon a page uses exists in the Console's icon font, and a test says so.
+- **Suggested statements run.** A statement the page fills in or suggests is valid for every name, with quotes where SQL needs them.
+
 **Building and testing**
 
 - **Console components first.** A page uses the components of the Console's own library and looks like the Data Manager and Data Sets pages. A new component is built only where none fits. The DevExtreme grid is not used.
@@ -566,6 +579,13 @@ retention: { field: event_date, deleteAfter: P5Y }
 9. **The description of a listed object is one hover away,** and a namespace in a tree shows its number of datasets.
 10. **The text is the truth; Server projects only; a failure is a message, never an empty list** ([§10.7](#107-designer)).
 11. **Each rule has a check.** Logic and texts in unit tests; the look by hand in a running Designer, with the steps written into the gate report.
+
+Added on 11 December 2026 (D71, [§16](16-ui-review-2.md)):
+
+12. **Inserted names are valid.** A name the Designer inserts into a statement or a filter is written as that language needs it, in quotes where needed.
+13. **Rows with the facts.** The facts of a dataset include its estimated number of rows, worded as in the Console; always shown, without an action.
+14. **A destructive button is never the default.** A dialog that confirms a destructive action has *Cancel* as its default button, and its warning on a line of its own. The store has no such dialog today.
+15. **Short facts first;** a description comes last.
 
 ---
 
