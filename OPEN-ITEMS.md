@@ -169,6 +169,7 @@ These work as described. Each was accepted or simply recorded. The pass decides 
 ---
 | B57 | The table of users and values on the *Attributes* page (D74) is filtered, sorted and paged in the Server's memory: user names are in the system database and values in the store's, so each page and each change of the filter reads all values of the attribute. Fine for thousands of users; with a mapping of several hundred thousand rows the page would lag. Chosen by the build on 12 December 2026, recommended for acceptance by the spec author, not objected to by the product owner. Filtering by value could be done in the database later. | build report 12 Dec; §10.6 |
 | B58 | A replica's source column of type `DATE` can land on the day before or after when the job's engine runs with a default time zone other than the one of the Worker's JVM: the engine's database reader builds the value before the store sees it. The store's own paths are right since 12 December 2026 (D26, date-only rule). Curing it needs a change in the engine's date reading, outside the store's build. Not seen on the rig, where both zones are the same. | build report 12 Dec; §5.5 |
+| B59 | Probable defect, not checked: in the replica dialogs of the Console the file picker opens inside the dialog, and key presses are handled for the whole page, so Enter in the picker probably also submits the outer dialog. Seen in the code by an agent of the build on 12 December 2026 while building D76; left alone. To be tried in a browser after D76. | build report 12 Dec |
 
 ## C. Put off on purpose
 
