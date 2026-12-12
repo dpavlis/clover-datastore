@@ -530,11 +530,38 @@ Settled before Step 0: the commit rule, the Tomcat installation, and the Postgre
 
 Added on 8 December 2026 (D66). A package of its own after the P7 gate: per-user attributes with scoped names, their right and REST routes, `system.today` and `system.now`, and the job that fills an attribute from a Data Manager data set ([§5.6](05-architecture.md#56-security)). Its exit criteria are in [§11](11-phasing.md#11-phasing). Before it starts, the orchestrator writes its work packages in the style of this chapter and settles the points that §5.6 leaves open; the product owner approves them. It has its own gate by [§14.6](#146-the-phase-gate).
 
+**Work packages (approved by the product owner on 11 December 2026; built by 12 December 2026, gate report of that day, not accepted).** The points that §5.6 left open are settled there.
+
+| # | Package |
+|---|---|
+| P9.1 | Catalog patch for attributes, values, generations, the right for a prefix and the token's prefix field, on the three databases; the attribute service with its limits, name rules and audit; the maintenance of deleted users and unused generations |
+| P9.2 | The policy text: `user.attributes.<prefix>.<name>`, `system.today`, `system.now`; the refusal of an undeclared attribute; values read once per statement; generations in the REST cursor; the audit of creating and dropping a row policy |
+| P9.3 | REST routes for declaring, values, replacing a mapping and the right for a prefix; the token's prefix field |
+| P9.4 | `StoreOperation` `REPLACE_ATTRIBUTE` with its editor entry; the template job with a Data Manager reader |
+| P9.5 | Console: the *Attributes* view with its actions, the attribute values in effective access, the prefix field of the token dialog |
+| P9.6 | Documentation: the policy text, the `StoreOperation` page, the REST texts, the Console view |
+
+Order: P9.1, then P9.2 and P9.3 side by side, then P9.4, P9.5 and P9.6. The gate runs the full store suite on PostgreSQL, the P9 tests also on Oracle and SQL Server, the page tests of the new view and the check of the obfuscated build.
+
 ## 14.18 P10: definitions as files
 
 Added on 8 December 2026 (D67, *decided* the same day). A package of its own after the P7 gate: the definition file of a shared namespace, export, plan and apply, the namespace lock, origin and drift, and the same definitions in the Server's configuration export and import ([§6.4](06-namespaces.md#64-definitions-as-files-d67)). Its exit criteria are in [§11](11-phasing.md#11-phasing). Before it starts, the orchestrator writes its work packages in the style of this chapter and settles the points that §6.4 leaves open; the product owner approves them. It has its own gate by [§14.6](#146-the-phase-gate).
 
 The order inside the package follows what depends on what: the file format with export first, then plan, then apply, then the lock, then origin and drift with their Console parts, and the configuration export and import last.
+
+**Work packages (approved by the product owner on 11 December 2026; to start after the P9 gate).** The points that §6.4 left open are settled there.
+
+| # | Package |
+|---|---|
+| P10.1 | The definition model, its XSD and parser with the parameters of the sandbox; export of a namespace to its file |
+| P10.2 | Plan: created, changed, unchanged and refused; data loss, removed or widened policies and full reloads marked; missing secrets listed; the fingerprint |
+| P10.3 | Apply, with the fingerprint check, new replicas paused, attribute declarations only added, optional grants; the `DEPLOY` token level |
+| P10.4 | The lock: the check at every way in, the messages, the two switches, the Console hiding what is refused |
+| P10.5 | Origin and drift |
+| P10.6 | The Server's configuration export and import carry the definitions and follow the rules of apply |
+| P10.7 | Documentation: the file, plan and apply, the lock, drift, the pipeline's token, the configuration export and import |
+
+The gate needs two Servers: export on one, apply on the empty other. The second Server is a second Tomcat on the test rig with its own ports and its own system database, set up when the gate needs it (allowed by the product owner on 11 December 2026, by the build's report).
 
 ## 14.19 Changes from the review of 10 December 2026 (D69)
 

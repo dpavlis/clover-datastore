@@ -251,16 +251,22 @@ Publishing into an existing dataset never changes its description.
 - **Origin.** A namespace records the file it was last applied from, the file's version (the sandbox's commit where the sandbox is under version control, otherwise a hash of the content), the user and the time. Each apply is one record in the store audit with the same facts and the list of changes.
 - **Drift.** The Server compares three things: the catalog, the definition last applied, and the file as it is now. It shows a namespace as *in step*, *changed since the last apply* (someone changed the catalog) or *file not applied* (the file is newer). An administrator sees this in the namespace list and through REST, with the differences.
 
-**To settle with the package.**
+**Settled with the package (11 December 2026, approved by the product owner; planned as P10 after the P9 gate, [§14.18](14-implementation-plan.md#1418-p10-definitions-as-files)).**
 
-- The file's name and folder, and the names of its elements.
-- Who may apply: `MANAGE` on the namespace, or a right of its own. On a locked namespace this is the only way to change a definition.
-- Whether a new replica starts paused on a Server where it has never run.
-- How export writes a value that was applied from a parameter: as the reference or as the value.
-- Renames. A renamed dataset or field cannot be told from one removed and one added; whether the file can say "was named".
-- Whether removing the lock is itself a change that only a deployment may make.
-- Materialised queries (P5) and Wrangler's replica requests (P4): part of the definition once they exist.
-- Whether a Server-wide switch refuses the creation of shared namespaces outside a deployment.
+- **The file** is `datastore/<namespace>.store.xml` in the linked sandbox. A namespace without a link is exported to, and applied from, a file named in the call. The elements follow the configuration export, in one XSD for both, and cover everything in the table above.
+- **Who may plan and apply.** Both need `ADMIN` on the namespace, because a plan shows grants and row policies, which only an administrator of the namespace sees (D73). Creating a namespace that does not exist needs `data_store_admin`.
+- **How a deployment pipeline calls them** (decided by the product owner). A new token level, `DEPLOY`, on named namespaces allows export, plan and apply there and nothing else: no reading or writing of rows. Only a `data_store_admin` creates such a token; it has the usual expiry, limits and audit. The job step (`StoreOperation` with `PLAN` and `APPLY`) is available beside it. A user login works and is not recommended.
+- **Apply what was reviewed.** A plan has a fingerprint. Apply may take it and then refuses, with the differences, when the plan would now be another one.
+- **A new replica starts paused** on a Server where it has never run, unless the file says otherwise. The plan says so.
+- **Secrets stay on each Server.** For a replica whose secure parameters, or whose library's authorisation, are missing on this Server, the plan lists what has to be set here. Apply creates the replica paused with that note, and *Resume* is refused while one is missing.
+- **Export of a value that came from a parameter** writes the reference when the catalog still holds the value it resolved to at the last apply, and otherwise the value; the export says which.
+- **Renames.** A dataset or a field may carry its previous name. Apply renames when the old name exists and the new one does not; otherwise the hint is ignored. Without it a rename is a removal and an addition.
+- **Attribute names** (D66). Attributes belong to the Server and a file to one namespace, so two files may name the same attribute. Apply declares what is missing and never changes or drops a declaration; a different description is reported. The lock of a namespace does not lock declarations.
+- **An apply that stops part-way.** Each object is applied in a transaction of its own, in a fixed order: namespace, attribute declarations, datasets, policies with their dataset, replica groups, grants. A new dataset gets its policies in the same transaction, before it is visible.
+- **Removing the lock** is an action of a `data_store_admin` in the Console and REST, confirmed and audited, so that an urgent fix stays possible. The drift then shows the namespace as changed.
+- **Two switches for the whole Server,** both off by default: `datastore.definitions.lockNew` locks every new shared namespace; `datastore.definitions.deploymentOnly` refuses creating a shared namespace other than by apply.
+- **The version of the file** is the sandbox's commit and whether the file differs from it, otherwise a hash of the content.
+- **Later:** materialised queries (P5) and Wrangler's replica requests (P4) join the file when they exist.
 
 ---
 
