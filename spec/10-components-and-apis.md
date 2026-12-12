@@ -384,6 +384,18 @@ Changed on 10 December 2026 (D70, *decided*, not built), from the product owner'
 
 Left for later: an overview page with storage by kind and items needing attention, a query console of its own beyond the query box of the *Data* tab, and the per-dataset *Activity* and *Used by* lists.
 
+**The *Attributes* page (D66; changed by D74, *decided* 12 December 2026, being built).** The page for the per-user attributes of row policies ([§5.6](05-architecture.md#56-security)). As first built in P9 the detail of an attribute showed the values of one user at a time, chosen from a list, so nobody could see who has values at all; and the rights for the prefixes sat below the list of attributes, off the screen once the list is long. The product owner asked for both to change after his look at the page.
+
+- **Two tabs: *Attributes* and *Rights to prefixes*,** each with its own address, as *Datasets* and *Access* of a namespace. A `data_store_admin` sees and changes the rights of every prefix. A holder of a right sees the tab too, read-only, with the prefixes held.
+- **The detail of an attribute is a table of users and their values.** One row for each user who has at least one value. The values are shown as small tags, the first few and the number of the rest. A line above says how many users have values, and when and by whom the mapping was last replaced as a whole.
+- **One filter** matches the user name or a value, so "who has `EMEA`" is one search. Paging and filtering are done by the Server, because a mapping filled by a job can hold many thousands of users.
+- **Editing in the table.** *Add user* picks a user and takes one or more values. *Edit* shows the user's values as tags, each with its remove mark, and a field to add; several values can be pasted at once; one save writes one audit record. *Remove* takes all values of the user. It is confirmed by the rule of [§10.9](#109-rules-for-every-page-d63) for an action that changes what others see and can be undone: the user loses rows at once, and adding the values again undoes it.
+- **The notice stays** that the next replace of the whole mapping by a job may undo a manual change.
+- **The list of attributes** gets a column with the number of users who have values, shown only to those who may see values.
+- **REST.** One route is added: the users and values of one attribute, paged and filtered, for a holder of the right for the prefix and a `data_store_admin`.
+
+This widens what [§5.6](05-architecture.md#56-security) settled for the Console (one value of one user at a time). The page now changes the whole set of one user in one step. It stays with one user at a time: there is no import and no change across users; those remain with the job and REST. The table is in the detail panel at the right, as on the other pages; if that proves too narrow at 1,280 px, the build reports before another layout is chosen.
+
 ## 10.7 Designer
 
 Phase P8, required since 8 December 2026. Until it is built, every component works with each attribute typed as text and metadata propagated from the Server. The metadata part is already built (D50, [§7.14](07-run-namespaces.md#714-designer-and-local-runs)): the Designer gets the output metadata of `StoreReader` and `StoreQuery` through two operations of the Server web service.
