@@ -247,6 +247,15 @@ As built:
 - **Dataset SQL** ([§10.2](10-components-and-apis.md#102-sql-scope-d42)) reads date literals and comparisons as UTC. The query documentation says so, with an example of filtering by a local calendar day.
 - **DM foreign datasets** ([§4.3.1](04-placement.md#43-integration-points-with-the-data-manager)) are the one place the two conventions meet. Their scan mapping converts the DM's JVM-zone wall time to UTC, so a join between store and DM dates compares instants.
 
+**A date without a time of day is stored as UTC midnight of its calendar day (*decided* 12 December 2026, built the same day).** D26 as first built held for instants only. A calendar day has no zone, and the paths disagreed: REST and CSV import stored `2026-12-12` as UTC midnight, while a job stored it as midnight in the job's own zone, which in a zone ahead of UTC is an instant of the day before. A comparison with a date literal, a join with a day loaded another way and `system.today` in a row policy then missed such rows. The gate of P9 found it.
+
+- **Which field is date-only.** A `date` field whose own format has no part for a time of day: none of the pattern letters `H h k K m s S a A n N` outside quotes. A `java:` or `joda:` prefix is ignored; of the `iso-8601:` formats only `iso-8601:date` counts. A field **without a format of its own** is a timestamp, though the default format of a Server shows a day only: the catalog cannot tell a default from a written format, and a Server whose default is changed would otherwise change the meaning of stored data. This last rule holds for datasets created after it; an older dataset keeps what its catalog says.
+- **Writing and reading in a job.** `StoreWriter` and the other writing paths of the store take the calendar day of the value in the field's zone and store UTC midnight of that day. Reading gives back midnight of that day in the reader's zone. REST and CSV stored UTC midnight before and are unchanged. Only the store's paths changed; the engine's handling of dates did not.
+- **Rows stored before** are not migrated. A value that is not at UTC midnight is read as the instant it is, as before. Data written by a job in a zone other than UTC before the change is loaded again to be right.
+- **Replicas.** A column that the source's JDBC driver reports as `DATE` gets the format `yyyy-MM-dd` and is date-only; Oracle is left out, because its `DATE` carries a time of day. Whether a column is date-only is recorded with the replica's columns. A replica loaded before the change has no such record and is marked `INCOMPATIBLE` at its next refresh, with the columns named: an administrator purges it and refreshes ([§8](08-replicas.md)). The columns of a library connector follow the first rule: its metadata has to give a calendar day a format without a time of day.
+- **Known limit.** A job whose engine runs with a default time zone other than the one of the Worker's JVM can still shift the day of a replica's `DATE` column, because the engine's database reader builds the value before the store sees it. Curing it needs a change in the engine's date reading, which the store's build does not touch (open items register, B58).
+- **Tested,** by the build's report: a live test that writes and reads from Prague, Tokyo, New York and UTC; a replica test in seven zones on PostgreSQL; the store's tests on PostgreSQL, Oracle and SQL Server.
+
 ## 5.6 Security
 
 **Principals.**
@@ -295,7 +304,7 @@ Rules as built in P1:
 - `user.groups` (with `IN`)
 - user properties (`user.property.<name>`). The Server user has no free-form properties, so the names are `firstName`, `lastName`, `email` and `domain`.
 - for a run, its sandbox and job file (`run.sandbox`, `run.jobFile`)
-- *planned* (D66): the date and time of the Server (`system.today`, `system.now`), and per-user attributes (`user.attributes.<prefix>.<name>`, with `IN`); see below
+- built in P9 (D66): the date and time of the Server (`system.today`, `system.tomorrow`, `system.now`), and per-user attributes (`user.attributes.<prefix>.<name>`, with `IN`); see below
 
 Example: `region IN user.groups OR owner = user.name`.
 
@@ -377,7 +386,11 @@ The policy is compiled below every scan: in a structured read it is added to the
 
 *For P10:* the configuration import matches replica groups by id across stores, which its design has to solve on the base of D75; the second Server of its gate needs a store of its own.
 
-**Open with the product owner.** `system.today` against a field without a time of day: such a field is compared with midnight in UTC, any other with midnight in the Server's zone. The rule is kept (decided 12 December 2026). A warning when a policy is saved with `=` was decided the same day and is not built: saving a policy has no way to return a warning, and the range the warning was to show cannot be written, because the policy text has no arithmetic. *Note of the spec author:* a range does not cure the case either. A date that a job wrote in a zone ahead of UTC sits before UTC midnight of its day, and a range from UTC midnight misses it as `=` does. What matters is whether the store's writer keeps a date without a time at UTC midnight whatever the zone of the job; that is not checked.
+**`system.today` and a field with a time of day (*decided* 12 December 2026, built the same day).** `system.today` is midnight of the Server's day. Against a date-only field it is compared as a calendar day, which is right since such a field holds UTC midnight of its day ([§5.5](#55-type-model), D26). Against a field with a time of day, `=` holds only for a row stamped at midnight exactly, which is seldom what the author means.
+
+- **`system.tomorrow`** is added: midnight of the next day in the same zone. The policy text has no arithmetic, so a day is written as the range `field >= system.today AND field < system.tomorrow`.
+- **A warning, not a refusal.** Saving a row policy that compares a field with a time of day to `system.today` with `=` or `!=` succeeds and answers an optional list `warnings`; the text names the field and shows the range. The Console shows it as a notice after the save. A date-only field gives no warning.
+- **Corrected on the way.** The spec author first held that the range would not cure the case, because a job stored a day at its own midnight; that was the defect in the writer, fixed as above, and with it the range is right.
 
 **Run namespaces bypass object ACL, not row policy.** Inside its own run namespace a job tree is `ADMIN`. Data read *from* shared namespaces keeps its row policy even after being copied into the run namespace, because the policy was applied when it was read. Publishing *out* requires `MANAGE` on the target namespace.
 
