@@ -166,6 +166,7 @@ These work as described. Each was accepted or simply recorded. The pass decides 
 | B43 | The cause of a namespace left `KEPT` after a failed refresh was never proven. A recovery step now releases it. | dev 60.5 |
 
 ---
+| B57 | The table of users and values on the *Attributes* page (D74) is filtered, sorted and paged in the Server's memory: user names are in the system database and values in the store's, so each page and each change of the filter reads all values of the attribute. Fine for thousands of users; with a mapping of several hundred thousand rows the page would lag. Chosen by the build on 12 December 2026, recommended for acceptance by the spec author, not objected to by the product owner. Filtering by value could be done in the database later. | build report 12 Dec; §10.6 |
 
 ## C. Put off on purpose
 
