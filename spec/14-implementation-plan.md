@@ -530,7 +530,7 @@ Settled before Step 0: the commit rule, the Tomcat installation, and the Postgre
 
 Added on 8 December 2026 (D66). A package of its own after the P7 gate: per-user attributes with scoped names, their right and REST routes, `system.today` and `system.now`, and the job that fills an attribute from a Data Manager data set ([§5.6](05-architecture.md#56-security)). Its exit criteria are in [§11](11-phasing.md#11-phasing). Before it starts, the orchestrator writes its work packages in the style of this chapter and settles the points that §5.6 leaves open; the product owner approves them. It has its own gate by [§14.6](#146-the-phase-gate).
 
-**Work packages (approved by the product owner on 11 December 2026; built by 12 December 2026, gate report of that day, not accepted).** The points that §5.6 left open are settled there.
+**Work packages (approved by the product owner on 11 December 2026; built by 12 December 2026, gate report of that day; accepted by the product owner on 12 December 2026).** The points that §5.6 left open are settled there.
 
 | # | Package |
 |---|---|
