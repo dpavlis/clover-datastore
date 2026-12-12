@@ -356,6 +356,14 @@ As built on 11 December 2026 (by the build's report; unit tests only, not accept
 - **Effective access** shows the caller's own access first; a holder of `ADMIN` or a `data_store_admin` picks any user or group. A new REST route gives the answer, worked out by the code that checks access.
 - **A wrong text corrected:** the page said a row must match all row policies of a dataset. The rule is any one of them ([§5.6](05-architecture.md#56-security)), and the text now says so.
 
+**Editing row policies (D76, *decided* 12 December 2026, not built).** As built, a row policy can be added and dropped on the *Access* tab, not changed, and the *Filter* field offers attributes without showing which exist. The product owner asked for both after working with the page; the index hint was proposed by the spec author on his question about the cost of a policy.
+
+- **Edit.** A row policy can be changed in place: the dialog opens with the current principals and filter, and a save writes one audit record. The warnings of a save ([§5.6](05-architecture.md#56-security)) are shown as for a new policy.
+- **The declared attributes.** Beside the *Filter* field, in the dialogs for adding and editing, an action opens the list of declared attributes with prefix, name and description. Choosing one inserts `user.attributes.<prefix>.<name>` at the cursor. To settle with the build: names and descriptions are shown to whoever may edit the policy; values stay with those who may see them today.
+- **An index hint.** After a save, when the policy compares a field that has no index and the dataset is large, a notice names the field and offers *Create index* (D49). It is a hint and never happens with the save, because an index change may block writers (D54) and an index helps only when the policy leaves a user a small share of the rows. The size from which the hint appears is the build's to propose.
+- **Why `IN` only, and what it costs.** An attribute is a list, so `=` has no clear meaning and stays refused. The values are bound as a plain list; with one value the databases treat `IN` as `=`, and with several they probe an index once per value. `NOT IN` cannot use an index, as `!=` cannot.
+- **Plain indexes only.** Bitmap indexes are not offered: only Oracle has them, in one edition, and they lock badly under concurrent writes.
+
 **Preview** (*decided* 6 December 2026). Wherever the Console lists data the store holds, the user can look at its first 100 rows, to inspect what is stored. It is one component, used in three places:
 
 | Place | Offered for | Phase |
